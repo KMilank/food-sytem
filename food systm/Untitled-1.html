@@ -1,0 +1,5053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DelishMinerals - Food Ordering System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    :root {
+      --primary: #e74c3c;
+      --primary-dark: #c0392b;
+      --secondary: #f39c12;
+      --success: #27ae60;
+      --dark: #2c3e50;
+      --light: #ecf0f1;
+      --white: #ffffff;
+      --gray: #95a5a6;
+      --border: #bdc3c7;
+      --warning: #e67e22;
+    }
+
+    body {
+      background: #f8f9fa;
+      color: var(--dark);
+      line-height: 1.6;
+    }
+
+    /* Delivery Status Banner */
+    .delivery-status {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 12px 20px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 999;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .delivery-status.open {
+      background: linear-gradient(135deg, var(--success), #27ae60);
+    }
+
+    .delivery-status.closed {
+      background: linear-gradient(135deg, #95a5a6, #7f8c8d);
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      background: white;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+
+    .status-dot.open {
+      background: #2ecc71;
+    }
+
+    .status-dot.closed {
+      background: #95a5a6;
+      animation: none;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 15px 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 44px;
+      z-index: 1000;
+    }
+
+    .header-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 24px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .logo i {
+      font-size: 30px;
+    }
+
+    nav {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      margin: 0 20px;
+    }
+
+    nav ul {
+      display: flex;
+      list-style: none;
+      gap: 25px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    nav a {
+      color: white;
+      text-decoration: none;
+      font-weight: 500;
+      transition: all 0.3s;
+      padding: 8px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    nav a:hover, nav a.active {
+      background: rgba(255,255,255,0.15);
+    }
+
+    nav a::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 2px;
+      background: white;
+      transition: width 0.3s ease;
+    }
+
+    nav a:hover::after, nav a.active::after {
+      width: 70%;
+    }
+
+    .user-info {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      color: white;
+      font-weight: 600;
+      margin-right: 20px;
+      flex-shrink: 0;
+    }
+
+    .user-info.show {
+      display: flex;
+    }
+
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      background: white;
+      color: var(--primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,0.3);
+    }
+
+    .user-name {
+      font-size: 15px;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Cart Button */
+    .cart-btn {
+      position: relative;
+      background: white;
+      color: var(--primary);
+      padding: 10px 25px;
+      border-radius: 25px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .cart-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .cart-count {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background: var(--secondary);
+      color: white;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* Hamburger Menu */
+    .hamburger-menu {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 30px;
+      height: 24px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      z-index: 1001;
+      flex-shrink: 0;
+    }
+
+    .hamburger-menu span {
+      display: block;
+      width: 100%;
+      height: 3px;
+      background-color: white;
+      border-radius: 2px;
+      transition: all 0.3s ease;
+    }
+
+    .hamburger-menu:hover span {
+      background-color: var(--secondary);
+    }
+
+    /* Mobile Menu */
+    .mobile-menu {
+      position: fixed;
+      top: 0;
+      left: -100%;
+      width: 280px;
+      height: 100%;
+      background: linear-gradient(135deg, var(--dark), #1a2530);
+      color: white;
+      padding: 80px 20px 20px;
+      transition: left 0.3s ease;
+      z-index: 1000;
+      overflow-y: auto;
+    }
+    /* Social Media Links in Mobile Menu */
+.mobile-menu .social-media-links a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  transition: all 0.3s;
+}
+
+.mobile-menu .social-media-links a i {
+  font-size: 18px;
+  width: 24px;
+  text-align: center;
+}
+
+.mobile-menu .social-media-links a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateX(5px);
+}
+
+.mobile-menu .social-media-links a:active {
+  transform: translateX(2px);
+}
+
+    .mobile-menu.show {
+      left: 0;
+    }
+
+    .mobile-menu ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .mobile-menu li {
+      margin-bottom: 10px;
+    }
+
+    .mobile-menu a {
+      display: block;
+      color: white;
+      text-decoration: none;
+      padding: 12px 15px;
+      border-radius: 8px;
+      transition: all 0.3s;
+      font-size: 16px;
+    }
+
+    .mobile-menu a:hover {
+      background: rgba(255,255,255,0.1);
+      transform: translateX(5px);
+    }
+
+    .mobile-menu a.active {
+      background: var(--primary);
+    }
+
+    .mobile-menu-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 999;
+    }
+
+    .mobile-menu-overlay.show {
+      display: block;
+    }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80');
+      background-size: cover;
+      background-position: center;
+      color: white;
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .hero h1 {
+      font-size: 36px;
+      margin-bottom: 20px;
+      line-height: 1.3;
+    }
+
+    .hero p {
+      font-size: 18px;
+      margin-bottom: 30px;
+    }
+
+    /* Store Info in Hero */
+    .store-info-hero {
+      display: inline-flex;
+      align-items: center;
+      gap: 25px;
+      background: rgba(0,0,0,0.7);
+      padding: 15px 25px;
+      border-radius: 10px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .store-info-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .store-info-item i {
+      color: var(--secondary);
+      font-size: 16px;
+    }
+
+    .store-hours-status {
+      background: var(--success);
+      color: white;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      animation: pulse 2s infinite;
+    }
+
+    .store-hours-status.closed {
+      background: var(--primary);
+      animation: none;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 30px 20px;
+    }
+
+    .section-title {
+      font-size: 28px;
+      color: var(--dark);
+      margin-bottom: 30px;
+      text-align: center;
+      position: relative;
+      padding-bottom: 15px;
+    }
+
+    .section-title::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80px;
+      height: 4px;
+      background: var(--primary);
+    }
+
+    /* Tab System */
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Menu Section */
+    .cuisine-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+      overflow-x: auto;
+      padding: 10px 0;
+    }
+
+    .cuisine-tab {
+      padding: 10px 15px;
+      background: white;
+      border: 2px solid var(--border);
+      border-radius: 25px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .cuisine-tab:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    .cuisine-tab.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .menu-card {
+      background: white;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      transition: all 0.3s;
+    }
+
+    .menu-card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    .menu-img-container {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      overflow: hidden;
+    }
+
+    .menu-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.5s ease;
+    }
+
+    .menu-img-container:hover .menu-img {
+      transform: scale(1.05);
+    }
+
+    .food-category {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: var(--primary);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .food-rating {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0,0,0,0.7);
+      color: var(--secondary);
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .menu-info {
+      padding: 20px;
+    }
+
+    .menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .menu-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--dark);
+      flex: 1;
+    }
+
+    .cuisine-badge {
+      background: var(--secondary);
+      color: white;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .cuisine-badge.ghanaian {
+      background: #27ae60;
+    }
+
+    .cuisine-badge.british {
+      background: #3498db;
+    }
+
+    .cuisine-badge.drinks {
+      background: #9b59b6;
+    }
+
+    .cuisine-badge.burgers {
+      background: #e74c3c;
+    }
+
+    .cuisine-badge.desserts {
+      background: #e67e22;
+    }
+
+    .cuisine-badge.value-deals {
+      background: #2ecc71;
+    }
+
+    .cuisine-badge.toasted {
+      background: #f1c40f;
+    }
+
+    .cuisine-badge.snacks {
+      background: #1abc9c;
+    }
+
+    .cuisine-badge.streetwise {
+      background: #34495e;
+    }
+
+    .cuisine-badge.chicken {
+      background: #d35400;
+    }
+
+    .cuisine-badge.sides {
+      background: #8e44ad;
+    }
+
+    .menu-desc {
+      color: var(--gray);
+      font-size: 14px;
+      margin-bottom: 15px;
+      line-height: 1.5;
+    }
+
+    .food-details {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .menu-price {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .prep-time {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      color: var(--gray);
+    }
+
+    .prep-time i {
+      color: var(--secondary);
+    }
+
+    .menu-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .quantity-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--light);
+      padding: 5px 10px;
+      border-radius: 25px;
+      flex-shrink: 0;
+    }
+
+    .quantity-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.3s;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .quantity-btn:hover {
+      background: var(--primary-dark);
+      transform: scale(1.1);
+    }
+
+    .quantity {
+      font-weight: 700;
+      min-width: 30px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .add-to-cart {
+      flex: 1;
+      padding: 10px 15px;
+      background: var(--success);
+      color: white;
+      border: none;
+      border-radius: 25px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .add-to-cart:hover {
+      background: #229954;
+      transform: scale(1.05);
+    }
+
+    .add-to-cart.disabled {
+      background: var(--gray);
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .add-to-cart.disabled:hover {
+      transform: none;
+      background: var(--gray);
+    }
+
+    /* Cart Section */
+    .order-list {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .order-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px;
+      border-bottom: 1px solid var(--border);
+      transition: all 0.3s;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .order-item:hover {
+      background: var(--light);
+    }
+
+    .order-item:last-child {
+      border-bottom: none;
+    }
+
+    .order-info {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .order-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .order-details {
+      color: var(--gray);
+      font-size: 13px;
+    }
+
+    .order-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .btn-cancel {
+      background: var(--primary);
+      color: white;
+      padding: 8px 20px;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+      flex-shrink: 0;
+    }
+
+    .btn-cancel:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+    }
+
+    .cart-summary {
+      background: var(--light);
+      padding: 20px;
+      border-radius: 10px;
+      margin-top: 20px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+
+    .summary-row.total {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      border-top: 2px solid var(--border);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+
+    /* GPS Map Container */
+    .gps-container {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .map-input {
+      flex: 1;
+      min-width: 250px;
+      padding: 12px 15px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      transition: all 0.3s;
+    }
+
+    .map-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .btn-locate {
+      background: var(--primary);
+      color: white;
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-locate:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+    }
+
+    #map {
+      height: 400px;
+      width: 100%;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 2px solid var(--border);
+    }
+
+    .location-info {
+      background: var(--light);
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+
+    .distance-warning {
+      background: #fff8e1;
+      border-left: 4px solid var(--warning);
+      padding: 15px;
+      margin: 10px 0;
+      text-align: left;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .distance-warning h4 {
+      color: var(--warning);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .location-details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 15px;
+    }
+
+    .location-item {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .location-item h4 {
+      color: var(--primary);
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    .location-item p {
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    /* Delivery Time Selector */
+    .delivery-time-selector {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .time-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .time-option {
+      padding: 15px;
+      background: var(--light);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .time-option:hover {
+      border-color: var(--primary);
+    }
+
+    .time-option.selected {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .time-option.disabled {
+      background: #f5f5f5;
+      color: var(--gray);
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .policy-notice {
+      background: #fff8e1;
+      border-left: 4px solid var(--warning);
+      padding: 15px;
+      margin: 20px 0;
+      text-align: left;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .policy-notice h4 {
+      color: var(--warning);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Booking Form */
+    .booking-form {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      transition: all 0.3s;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    textarea.form-control {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    .event-types {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 15px;
+    }
+
+    .event-type {
+      padding: 20px;
+      background: var(--light);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .event-type:hover {
+      border-color: var(--primary);
+    }
+
+    .event-type.selected {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 12px 30px;
+      border: none;
+      border-radius: 25px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      justify-content: center;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(231, 76, 60, 0.3);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #229954;
+      transform: translateY(-2px);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--gray);
+    }
+
+    .empty-state i {
+      font-size: 48px;
+      margin-bottom: 20px;
+    }
+
+    .empty-state h3 {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    /* Auth Modal */
+    .auth-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.8);
+      z-index: 3000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-modal.show {
+      display: flex;
+    }
+
+    .auth-content {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      max-width: 500px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      animation: slideIn 0.3s ease;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .close-auth {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: var(--gray);
+      cursor: pointer;
+      transition: color 0.3s;
+    }
+
+    .close-auth:hover {
+      color: var(--primary);
+    }
+
+    .auth-tabs {
+      display: flex;
+      margin-bottom: 30px;
+      border-bottom: 2px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 15px 10px;
+      text-align: center;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      border-bottom: 3px solid transparent;
+      min-width: 120px;
+    }
+
+    .auth-tab.active {
+      border-bottom-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .auth-tab:hover {
+      background: rgba(231, 76, 60, 0.1);
+    }
+
+    .auth-form {
+      display: none;
+    }
+
+    .auth-form.active {
+      display: block;
+    }
+
+    .auth-form h2 {
+      margin-bottom: 20px;
+      color: var(--dark);
+      text-align: center;
+      font-size: 24px;
+    }
+
+    .password-toggle {
+      position: relative;
+      width: 100%;
+    }
+
+    .password-toggle input {
+      width: 100%;
+      padding-right: 45px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--gray);
+      cursor: pointer;
+      font-size: 16px;
+      transition: color 0.3s;
+      padding: 5px;
+    }
+
+    .toggle-password:hover {
+      color: var(--primary);
+    }
+
+    .error-message {
+      color: #e74c3c;
+      font-size: 14px;
+      margin-top: 5px;
+      display: none;
+    }
+
+    .error-message.show {
+      display: block;
+    }
+
+    /* Success Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.show {
+      display: flex;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .modal-icon {
+      font-size: 48px;
+      margin-bottom: 20px;
+      color: var(--success);
+    }
+
+    .modal h2 {
+      margin-bottom: 15px;
+      color: var(--dark);
+      font-size: 24px;
+    }
+
+    .modal p {
+      color: var(--gray);
+      margin-bottom: 30px;
+      font-size: 16px;
+    }
+
+    /* Store Info Modal */
+    .store-info-modal .modal-content {
+      text-align: left;
+    }
+
+    /* Store Info Tab */
+    .store-info-tab {
+      background: white;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+
+    .store-header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .store-header h2 {
+      font-size: 32px;
+      margin-bottom: 10px;
+    }
+
+    .store-tagline {
+      font-size: 18px;
+      opacity: 0.9;
+      margin-bottom: 20px;
+    }
+
+    .store-status-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      padding: 8px 20px;
+      border-radius: 25px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .store-details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 30px;
+      padding: 30px;
+    }
+
+    .store-detail-card {
+      background: var(--light);
+      padding: 25px;
+      border-radius: 10px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .store-detail-card h3 {
+      color: var(--primary);
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+    }
+
+    .store-detail-card h3 i {
+      font-size: 24px;
+    }
+
+    .store-hours-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .store-hours-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+    }
+
+    .store-hours-list li:last-child {
+      border-bottom: none;
+    }
+
+    .store-hours-list li.current-day {
+      background: var(--primary);
+      color: white;
+      margin: 0 -15px;
+      padding: 8px 15px;
+      border-radius: 5px;
+    }
+
+    .store-hours-list li.current-day span:last-child {
+      font-weight: bold;
+    }
+
+    .contact-info {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      background: white;
+      border-radius: 8px;
+      transition: transform 0.3s;
+    }
+
+    .contact-item:hover {
+      transform: translateX(5px);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+
+    .contact-item i {
+      color: var(--primary);
+      font-size: 20px;
+      width: 30px;
+    }
+
+    .store-map-container {
+      grid-column: 1 / -1;
+      height: 400px;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+      border: 2px solid var(--border);
+    }
+
+    .store-features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .feature-item i {
+      color: var(--success);
+      font-size: 18px;
+    }
+
+    .quick-action-buttons {
+      display: flex;
+      gap: 15px;
+      margin-top: 30px;
+      flex-wrap: wrap;
+    }
+
+    .quick-action-buttons .btn {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 1024px) {
+      .header-content {
+        gap: 15px;
+      }
+      
+      nav ul {
+        gap: 15px;
+      }
+      
+      nav a {
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .hero h1 {
+        font-size: 28px;
+      }
+
+      .hero p {
+        font-size: 16px;
+      }
+
+      .store-info-hero {
+        padding: 12px 20px;
+        gap: 15px;
+      }
+
+      .store-info-item {
+        font-size: 12px;
+      }
+
+      nav {
+        display: none;
+        width: 100%;
+        order: 3;
+        margin: 15px 0 0 0;
+      }
+
+      nav.show {
+        display: block;
+      }
+
+      nav ul {
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+      }
+
+      nav a {
+        display: block;
+        padding: 10px;
+        text-align: center;
+        font-size: 16px;
+      }
+
+      .header-content {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .user-info {
+        order: 2;
+        margin-right: 10px;
+        margin-left: auto;
+      }
+
+      .cart-btn {
+        order: 3;
+        margin-right: 10px;
+        padding: 8px 20px;
+      }
+
+      .hamburger-menu {
+        order: 4;
+        display: flex;
+      }
+
+      .menu-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .store-details-grid {
+        grid-template-columns: 1fr;
+        padding: 20px;
+      }
+
+      .store-header {
+        padding: 20px;
+      }
+
+      .store-header h2 {
+        font-size: 24px;
+      }
+
+      .store-tagline {
+        font-size: 16px;
+      }
+
+      .store-map-container {
+        height: 300px;
+      }
+
+      .quick-action-buttons .btn {
+        min-width: 100%;
+      }
+
+      .booking-form {
+        padding: 20px;
+      }
+
+      .event-types {
+        grid-template-columns: 1fr;
+      }
+
+      .section-title {
+        font-size: 24px;
+      }
+
+      .cuisine-tabs {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .cuisine-tab {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .menu-header {
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .menu-actions {
+        flex-direction: column;
+      }
+
+      .quantity-control {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .add-to-cart {
+        width: 100%;
+      }
+
+      .time-options {
+        grid-template-columns: 1fr;
+      }
+
+      .delivery-status {
+        font-size: 12px;
+        padding: 10px 15px;
+      }
+
+      header {
+        top: 44px;
+      }
+
+      .logo {
+        font-size: 20px;
+      }
+
+      .logo i {
+        font-size: 26px;
+      }
+
+      .map-controls {
+        flex-direction: column;
+      }
+
+      .map-input {
+        min-width: 100%;
+      }
+
+      #map {
+        height: 300px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .hero {
+        padding: 40px 15px;
+      }
+
+      .hero h1 {
+        font-size: 24px;
+      }
+
+      .store-info-hero {
+        flex-direction: column;
+        gap: 10px;
+        align-items: flex-start;
+      }
+
+      .store-info-item {
+        font-size: 11px;
+      }
+
+      .container {
+        padding: 20px 15px;
+      }
+
+      .order-item {
+        flex-direction: column;
+        text-align: center;
+        gap: 10px;
+      }
+
+      .order-info {
+        min-width: 100%;
+      }
+
+      .btn {
+        width: 100%;
+        padding: 15px;
+      }
+
+      .user-name {
+        display: none;
+      }
+
+      .menu-img-container {
+        height: 200px;
+      }
+
+      .cart-btn {
+        padding: 8px 16px;
+        font-size: 14px;
+      }
+
+      .cart-count {
+        width: 20px;
+        height: 20px;
+        font-size: 10px;
+        top: -6px;
+        right: -6px;
+      }
+
+      .user-avatar {
+        width: 36px;
+        height: 36px;
+        font-size: 14px;
+      }
+    }
+    /* Payment Gateway Styles */
+.payment-gateway {
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  margin-top: 20px;
+}
+
+.payment-header {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary);
+}
+
+.payment-header h3 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.payment-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.payment-option {
+  background: var(--light);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.payment-option:hover {
+  border-color: var(--primary);
+  transform: translateY(-3px);
+  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.payment-option.selected {
+  border-color: var(--success);
+  background: rgba(39, 174, 96, 0.05);
+  box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2);
+}
+
+.payment-option.selected::before {
+  content: '✓';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: var(--success);
+  color: white;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-option i {
+  font-size: 32px;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.payment-option.mtn i {
+  color: #FFCC00;
+}
+
+.payment-option.airteltigo i {
+  color: #E60000;
+}
+
+.payment-option.telecel i {
+  color: #E6007E;
+}
+
+.payment-number {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 10px 0;
+  color: var(--dark);
+}
+
+.payment-name {
+  font-size: 14px;
+  color: var(--gray);
+}
+
+.payment-reference {
+  background: #f8f9fa;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 15px;
+  margin: 20px 0;
+}
+
+.reference-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  margin-top: 10px;
+}
+
+.reference-number span {
+  font-family: monospace;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.copy-btn {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 8px 15px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s;
+}
+
+.copy-btn:hover {
+  background: var(--primary-dark);
+}
+
+.payment-instructions {
+  background: #fff8e1;
+  border-left: 4px solid var(--warning);
+  padding: 15px;
+  border-radius: 0 8px 8px 0;
+  margin: 20px 0;
+  text-align: left;
+}
+
+.payment-instructions h4 {
+  color: var(--warning);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.payment-instructions ol {
+  margin-left: 20px;
+  margin-bottom: 0;
+}
+
+.payment-instructions li {
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.payment-warning {
+  background: #ffe6e6;
+  border-left: 4px solid var(--primary);
+  padding: 15px;
+  border-radius: 0 8px 8px 0;
+  margin: 20px 0;
+  text-align: left;
+}
+
+.payment-warning h4 {
+  color: var(--primary);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-payment {
+  display: none;
+  background: #e8f5e9;
+  border: 2px solid var(--success);
+  border-radius: 10px;
+  padding: 20px;
+  margin: 20px 0;
+  text-align: center;
+}
+
+.confirm-payment.show {
+  display: block;
+}
+
+.confirm-payment h4 {
+  color: var(--success);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 15px;
+}
+
+.confirm-actions .btn {
+  min-width: 120px;
+}
+
+@media (max-width: 768px) {
+  .payment-options {
+    grid-template-columns: 1fr;
+  }
+  
+  .confirm-actions {
+    flex-direction: column;
+  }
+  
+  .confirm-actions .btn {
+    width: 100%;
+  }
+}
+  </style>
+</head>
+<body>
+
+  <!-- Delivery Status Banner -->
+  <div class="delivery-status" id="deliveryStatus">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Checking delivery status...</span>
+  </div>
+
+  <!-- Mobile Menu Overlay -->
+  <div class="mobile-menu-overlay" id="mobileMenuOverlay" onclick="closeMobileMenu()"></div>
+
+  <!-- Mobile Menu -->
+<div class="mobile-menu" id="mobileMenu">
+  <ul>
+    <li><a onclick="showTab('menu'); closeMobileMenu();"><i class="fas fa-utensils"></i> Order Food</a></li>
+    <li><a onclick="showTab('catering'); closeMobileMenu();"><i class="fas fa-calendar"></i> Book Event</a></li>
+    <li><a onclick="showTab('orders'); closeMobileMenu();"><i class="fas fa-receipt"></i> My Orders</a></li>
+    <li><a onclick="showTab('cart'); closeMobileMenu();"><i class="fas fa-shopping-cart"></i> My Cart</a></li>
+    <li><a onclick="showTab('store'); closeMobileMenu();"><i class="fas fa-store"></i> Store Info</a></li>
+    <li><a onclick="openContact(); closeMobileMenu();"><i class="fas fa-phone"></i> Contact Us</a></li>
+    <li><a onclick="openAbout(); closeMobileMenu();"><i class="fas fa-info-circle"></i> About Us</a></li>
+    
+    <!-- Social Media Links Section -->
+    <li style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+      <div style="padding: 0 15px 10px 15px; color: var(--light); font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Message Us On</div>
+    </li>
+    
+    <li class="social-media-links">
+      <a href="https://wa.me/233593559715?text=Hello%20DelishMinerals,%20I%20would%20like%20to%20inquire%20about..." target="_blank" onclick="closeMobileMenu();">
+        <i class="fab fa-whatsapp" style="color: #25D366;"></i> WhatsApp
+      </a>
+    </li>
+    
+    <li class="social-media-links">
+      <a href="https://www.facebook.com/DelishMinerals" target="_blank" onclick="closeMobileMenu();">
+        <i class="fab fa-facebook" style="color: #1877F2;"></i> Facebook
+      </a>
+    </li>
+    
+    <li class="social-media-links">
+      <a href="https://www.linkedin.com/company/delishminerals" target="_blank" onclick="closeMobileMenu();">
+        <i class="fab fa-linkedin" style="color: #0A66C2;"></i> LinkedIn
+      </a>
+    </li>
+    
+    <li class="social-media-links">
+      <a href="https://t.me/DelishMinerals" target="_blank" onclick="closeMobileMenu();">
+        <i class="fab fa-telegram" style="color: #0088CC;"></i> Telegram
+      </a>
+    </li>
+    <!-- End Social Media Links -->
+    
+    <li><a onclick="openAccount(); closeMobileMenu();"><i class="fas fa-user-circle"></i> My Account</a></li>
+    <li><a onclick="logout(); closeMobileMenu();" style="color: #ff6b6b;"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+  </ul>
+</div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-utensils"></i>
+        <span>DelishMinerals</span>
+      </div>
+      
+      <nav id="mainNav">
+        <ul>
+          <li><a onclick="showTab('menu')" class="active">Order Food</a></li>
+          <li><a onclick="showTab('catering')">Book Event</a></li>
+          <li><a onclick="showTab('orders')">My Orders</a></li>
+        </ul>
+      </nav>
+      
+      <div class="user-info" id="userInfo">
+        <div class="user-avatar" id="userAvatar">JD</div>
+        <span class="user-name" id="userName">John Doe</span>
+      </div>
+      
+      <button class="cart-btn" onclick="showTab('cart')">
+        <i class="fas fa-shopping-cart"></i> 
+        <span class="cart-text">Cart</span>
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+      
+      <button class="hamburger-menu" id="hamburgerMenu" onclick="toggleMobileMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <div class="hero">
+    <h1>Delicious Food & Premium Catering</h1>
+    <p>Authentic Ghanaian & British Cuisine | Order Online Today</p>
+    
+    <!-- Store Info in Hero -->
+    <div class="store-info-hero">
+      <div class="store-info-item">
+        <i class="fas fa-map-marker-alt"></i>
+        <span>Akropong, Akwapim Region</span>
+      </div>
+      <div class="store-info-item">
+        <i class="fas fa-phone"></i>
+        <span>(059) 355-9715</span>
+      </div>
+      <div class="store-info-item">
+        <i class="fas fa-clock"></i>
+        <span>9:00 AM - 9:00 PM Daily</span>
+        <span class="store-hours-status" id="storeHoursStatus">Open</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="container">
+    
+    <!-- Menu Tab -->
+    <div id="menuTab" class="tab-content active">
+      <h2 class="section-title">Our Menu</h2>
+      
+      <div class="cuisine-tabs">
+        <div class="cuisine-tab active" onclick="filterCuisine('all')">
+          <i class="fas fa-globe"></i> All Items
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('burgers')">
+          <i class="fas fa-hamburger"></i> Burgers
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('chicken')">
+          <i class="fas fa-drumstick-bite"></i> Chicken
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('value-deals')">
+          <i class="fas fa-tags"></i> Value Deals
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('streetwise')">
+          <i class="fas fa-utensils"></i> Streetwise
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('toasted')">
+          <i class="fas fa-bread-slice"></i> Toasted
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('snacks')">
+          <i class="fas fa-cookie-bite"></i> Snacks
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('sides')">
+          <i class="fas fa-french-fries"></i> Sides
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('desserts')">
+          <i class="fas fa-ice-cream"></i> Desserts
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('drinks')">
+          <i class="fas fa-glass-whiskey"></i> Drinks (50+)
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('ghanaian')">
+          <i class="fas fa-pepper-hot"></i> Ghanaian
+        </div>
+        <div class="cuisine-tab" onclick="filterCuisine('british')">
+          <i class="fas fa-crown"></i> British
+        </div>
+      </div>
+
+      <div class="menu-grid" id="menuGrid">
+        <!-- Menu items will be loaded here -->
+      </div>
+    </div>
+
+    <!-- Store Info Tab -->
+    <div id="storeTab" class="tab-content">
+      <div class="store-info-tab">
+        <div class="store-header">
+          <h2>DelishMinerals Restaurant</h2>
+          <p class="store-tagline">Serving Akwapim Region with Authentic Ghanaian & British Cuisine</p>
+          <div class="store-status-badge" id="storeStatusBadge">
+            <i class="fas fa-store"></i> 
+            <span id="storeStatusText">Store Open Now</span>
+          </div>
+        </div>
+        
+        <div class="store-details-grid">
+          <div class="store-detail-card">
+            <h3><i class="fas fa-map-marker-alt"></i> Location</h3>
+            <p><strong>Address:</strong><br>
+            Akropong, Akwapim Region<br>
+            Ghana</p>
+            <div class="store-map-container" id="storeMap"></div>
+          </div>
+          
+          <div class="store-detail-card">
+            <h3><i class="fas fa-clock"></i> Opening Hours</h3>
+            <ul class="store-hours-list" id="storeHoursList">
+              <!-- Hours will be loaded here -->
+            </ul>
+            <p style="margin-top: 15px; color: var(--primary);">
+              <i class="fas fa-exclamation-circle"></i> 
+              <strong>Note:</strong> Last orders accepted until 8:00 PM daily
+            </p>
+          </div>
+          
+          <div class="store-detail-card">
+            <h3><i class="fas fa-phone"></i> Contact Information</h3>
+            <div class="contact-info">
+              <div class="contact-item">
+                <i class="fas fa-phone"></i>
+                <div>
+                  <strong>Phone</strong><br>
+                  (030) 825-1000
+                </div>
+              </div>
+              <div class="contact-item">
+                <i class="fas fa-envelope"></i>
+                <div>
+                  <strong>Email</strong><br>
+                  info@delishminerals.com
+                </div>
+              </div>
+              <div class="contact-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <div>
+                  <strong>Address</strong><br>
+                  Akropong, Akwapim Region
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="store-detail-card">
+            <h3><i class="fas fa-info-circle"></i> Store Features</h3>
+            <div class="store-features">
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Free Delivery (Orders GH₵ 100+)</span>
+              </div>
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Event Catering</span>
+              </div>
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Ghanaian & British Cuisine</span>
+              </div>
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Online Ordering</span>
+              </div>
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Fresh Ingredients</span>
+              </div>
+              <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Family Friendly</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="store-detail-card" style="grid-column: 1 / -1;">
+            <h3><i class="fas fa-shipping-fast"></i> Delivery Information</h3>
+            <p><strong>Delivery Area:</strong> Akwapim Region Only</p>
+            <p><strong>Delivery Hours:</strong> 9:00 AM - 9:00 PM Daily</p>
+            <p><strong>Delivery Fees:</strong> GH₵ 15 (Free for orders above GH₵ 100)</p>
+            <p><strong>Distance Charge:</strong> GH₵ 10 for locations over 40 minutes from Akropong</p>
+            <p><strong>Important:</strong> Food delivered are not returned. Please verify your delivery address before ordering.</p>
+          </div>
+        </div>
+        
+        <div style="padding: 30px; text-align: center; border-top: 1px solid var(--border);">
+          <h3 style="margin-bottom: 20px; color: var(--primary);">Quick Actions</h3>
+          <div class="quick-action-buttons">
+            <button class="btn btn-primary" onclick="showTab('menu')">
+              <i class="fas fa-utensils"></i> Order Food
+            </button>
+            <button class="btn btn-success" onclick="showTab('catering')">
+              <i class="fas fa-calendar"></i> Book Event
+            </button>
+            <button class="btn" style="background: var(--dark); color: white;" onclick="openContact()">
+              <i class="fas fa-phone"></i> Contact Us
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cart Tab -->
+    <div id="cartTab" class="tab-content">
+      <h2 class="section-title">Your Cart</h2>
+      
+      <!-- GPS Location Selector -->
+      <div class="gps-container" id="gpsContainer">
+        <h3 style="margin-bottom: 15px;">
+          <i class="fas fa-map-marker-alt"></i> Select Delivery Location
+        </h3>
+        <p style="color: var(--gray); margin-bottom: 15px; font-size: 14px;">
+          <strong>Delivery Area:</strong> Akwapim Region Only<br>
+          <strong>Base Location:</strong> Akropong (Our Restaurant)
+        </p>
+        
+        <div class="map-controls">
+          <input type="text" class="map-input" id="locationSearch" placeholder="Search for your location in Akwapim...">
+          <button class="btn-locate" onclick="getUserLocation()">
+            <i class="fas fa-location-crosshairs"></i> Use My Location
+          </button>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div class="location-info" id="locationInfo" style="display: none;">
+          <div class="location-details">
+            <div class="location-item">
+              <h4>Selected Location</h4>
+              <p id="selectedAddress">Loading...</p>
+            </div>
+            <div class="location-item">
+              <h4>Distance from Akropong</h4>
+              <p id="distanceInfo">Calculating...</p>
+            </div>
+            <div class="location-item">
+              <h4>Estimated Travel Time</h4>
+              <p id="travelTime">Calculating...</p>
+            </div>
+            <div class="location-item">
+              <h4>Location Status</h4>
+              <p id="locationStatus" style="color: var(--success);">✓ Within Akwapim</p>
+            </div>
+          </div>
+          
+          <div id="distanceWarning" class="distance-warning" style="display: none;">
+            <h4><i class="fas fa-exclamation-circle"></i> Distance Charge</h4>
+            <p>This location is more than 40 minutes away from Akropong. A distance charge of <strong>GH₵ 10.00</strong> will be added to your order.</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="delivery-time-selector" id="deliveryTimeSelector">
+        <h3 style="margin-bottom: 15px;">
+          <i class="fas fa-clock"></i> Delivery Information
+        </h3>
+        <p style="color: var(--gray); margin-bottom: 15px; font-size: 14px;">
+          <strong>Delivery Hours:</strong> 9:00 AM - 9:00 PM Daily<br>
+          <strong>Last Order Time:</strong> 8:00 PM for same-day delivery
+        </p>
+        <div class="policy-notice">
+          <h4><i class="fas fa-exclamation-circle"></i> Important Policy</h4>
+          <p><strong>Food delivered are not returned.</strong> Please verify your delivery address and order details before proceeding.</p>
+        </div>
+      </div>
+
+      <div class="order-list" id="cartList">
+        <!-- Cart items will be loaded here -->
+      </div>
+    </div>
+
+    <!-- Catering Tab -->
+    <div id="cateringTab" class="tab-content">
+      <h2 class="section-title">Book Your Event</h2>
+      
+      <div class="booking-form" id="bookingForm">
+        <div class="form-group">
+          <label>Select Event Type</label>
+          <div class="event-types">
+            <div class="event-type" onclick="selectEvent(this, 'wedding')">
+              <i class="fas fa-ring"></i>
+              <div>Wedding</div>
+            </div>
+            <div class="event-type" onclick="selectEvent(this, 'birthday')">
+              <i class="fas fa-birthday-cake"></i>
+              <div>Birthday</div>
+            </div>
+            <div class="event-type" onclick="selectEvent(this, 'funeral')">
+              <i class="fas fa-dove"></i>
+              <div>Funeral</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Your Name</label>
+          <input type="text" class="form-control" id="bookingName" placeholder="Enter your full name">
+        </div>
+
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="tel" class="form-control" id="bookingPhone" placeholder="Enter your phone number">
+        </div>
+
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" class="form-control" id="bookingEmail" placeholder="Enter your email">
+        </div>
+
+        <div class="form-group">
+          <label>Event Date</label>
+          <input type="date" class="form-control" id="bookingDate">
+        </div>
+
+        <div class="form-group">
+          <label>Number of Guests</label>
+          <input type="number" class="form-control" id="bookingGuests" placeholder="Expected number of guests" min="1">
+        </div>
+
+        <div class="form-group">
+          <label>Event Location</label>
+          <input type="text" class="form-control" id="bookingLocation" placeholder="Enter event venue/location">
+        </div>
+
+        <div class="form-group">
+          <label>Special Requirements</label>
+          <textarea class="form-control" id="bookingNotes" placeholder="Any special dietary requirements or additional information..."></textarea>
+        </div>
+
+        <button class="btn btn-primary" onclick="submitBooking()">
+          <i class="fas fa-calendar-check"></i> Submit Booking
+        </button>
+      </div>
+    </div>
+
+    <!-- Orders Tab -->
+    <div id="ordersTab" class="tab-content">
+      <h2 class="section-title">My Orders & Bookings</h2>
+      
+      <div class="cuisine-tabs">
+        <div class="cuisine-tab active" id="foodOrdersTab" onclick="filterOrders('food')">
+          <i class="fas fa-utensils"></i> Food Orders
+        </div>
+        <div class="cuisine-tab" id="eventsTab" onclick="filterOrders('events')">
+          <i class="fas fa-calendar"></i> Event Bookings
+        </div>
+      </div>
+
+      <div class="order-list" id="ordersList">
+        <!-- Orders will be loaded here -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Authentication Modal -->
+  <div id="authModal" class="auth-modal">
+    <div class="auth-content">
+      <button class="close-auth" onclick="hideAuthModal()">&times;</button>
+      
+      <div class="auth-tabs">
+        <div class="auth-tab active" onclick="showAuthForm('login')">Login</div>
+        <div class="auth-tab" onclick="showAuthForm('signup')">Sign Up</div>
+      </div>
+
+      <div id="loginForm" class="auth-form active">
+        <h2>Welcome Back!</h2>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" class="form-control" id="loginEmail" placeholder="Enter your email">
+          <div class="error-message" id="loginEmailError"></div>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="password-toggle">
+            <input type="password" class="form-control" id="loginPassword" placeholder="Enter your password">
+            <button type="button" class="toggle-password" onclick="togglePassword('loginPassword', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+          <div class="error-message" id="loginPasswordError"></div>
+        </div>
+        <button class="btn btn-primary" onclick="login()" style="width: 100%;">
+          <i class="fas fa-sign-in-alt"></i> Login
+        </button>
+        <p style="text-align: center; margin-top: 15px; color: var(--gray);">
+          Don't have an account? <a href="#" onclick="showAuthForm('signup')" style="color: var(--primary); font-weight: 600;">Sign up</a>
+        </p>
+      </div>
+
+      <div id="signupForm" class="auth-form">
+        <h2>Create Account</h2>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" class="form-control" id="signupName" placeholder="Enter your full name">
+          <div class="error-message" id="signupNameError"></div>
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="tel" class="form-control" id="signupPhone" placeholder="Enter your phone number">
+          <div class="error-message" id="signupPhoneError"></div>
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" class="form-control" id="signupEmail" placeholder="Enter your email">
+          <div class="error-message" id="signupEmailError"></div>
+        </div>
+        <div class="form-group">
+          <label>Address/Location (in Akwapim)</label>
+          <input type="text" class="form-control" id="signupAddress" placeholder="Enter your address in Akwapim region">
+          <div class="error-message" id="signupAddressError"></div>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="password-toggle">
+            <input type="password" class="form-control" id="signupPassword" placeholder="Create a password (min. 6 characters)">
+            <button type="button" class="toggle-password" onclick="togglePassword('signupPassword', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+          <div class="error-message" id="signupPasswordError"></div>
+        </div>
+        <div class="form-group">
+          <label>Confirm Password</label>
+          <div class="password-toggle">
+            <input type="password" class="form-control" id="signupConfirmPassword" placeholder="Confirm your password">
+            <button type="button" class="toggle-password" onclick="togglePassword('signupConfirmPassword', this)">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
+          <div class="error-message" id="signupConfirmPasswordError"></div>
+        </div>
+        <button class="btn btn-primary" onclick="signup()" style="width: 100%;">
+          <i class="fas fa-user-plus"></i> Create Account
+        </button>
+        <p style="text-align: center; margin-top: 15px; color: var(--gray);">
+          Already have an account? <a href="#" onclick="showAuthForm('login')" style="color: var(--primary); font-weight: 600;">Login</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div id="successModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-icon">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <h2 id="modalTitle">Success!</h2>
+      <p id="modalMessage">Your order has been placed successfully.</p>
+      <button class="btn btn-primary" onclick="closeModal()">Continue</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ========== CONFIGURATION ==========
+    const DELIVERY_CONFIG = {
+      startHour: 9,     // 9:00 AM
+      startMinute: 0,
+      endHour: 21,      // 9:00 PM (21 in 24-hour format)
+      endMinute: 0,
+      lastOrderHour: 20, // 8:00 PM (last order 1 hour before closing)
+      lastOrderMinute: 0
+    };
+
+    // Base location coordinates (Akropong)
+    const AKROPONG_COORDS = {
+      lat: 5.9746,
+      lng: -0.0854
+    };
+
+    // Akwapim region boundaries (approximate)
+    const AKWAPIM_BOUNDS = {
+      north: 6.1,
+      south: 5.8,
+      west: -0.15,
+      east: 0.05
+    };
+
+    // Store opening hours
+    const STORE_HOURS = [
+      { day: 'Sunday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Monday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Tuesday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Wednesday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Thursday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Friday', hours: '09:00 AM - 09:00 PM', open: true },
+      { day: 'Saturday', hours: '09:00 AM - 09:00 PM', open: true }
+    ];
+
+    // ========== DATA ==========
+    const menuItems = [
+      // ========== BURGERS ==========
+      {
+        id: 101, 
+        name: "Zinger Burger", 
+        description: "Crispy chicken fillet with lettuce, mayo, and burger bun", 
+        price: 35, 
+        cuisine: "burgers", 
+        image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "10-15 mins",
+        spicyLevel: 3,
+        popular: true
+      },
+      {
+        id: 102, 
+        name: "Double Zinger Burger", 
+        description: "Two crispy chicken fillets with cheese and special sauce", 
+        price: 45, 
+        cuisine: "burgers", 
+        image: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "12-17 mins",
+        spicyLevel: 3,
+        popular: true
+      },
+      {
+        id: 103, 
+        name: "Chicken Burger", 
+        description: "Classic chicken burger with lettuce and mayo", 
+        price: 28, 
+        cuisine: "burgers", 
+        image: "https://images.unsplash.com/photo-1603064752734-4c48eff53d05?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "8-12 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 104, 
+        name: "Cheese Burger", 
+        description: "Beef patty with melted cheese, lettuce, and tomato", 
+        price: 32, 
+        cuisine: "burgers", 
+        image: "https://images.unsplash.com/photo-1561758033-d89a9ad46330?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "10-15 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 105, 
+        name: "Bacon Cheese Burger", 
+        description: "Beef patty with crispy bacon, cheese, and BBQ sauce", 
+        price: 38, 
+        cuisine: "burgers", 
+        image: "https://images.unsplash.com/photo-1553979459-d2229ba7433c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "12-17 mins",
+        spicyLevel: 1
+      },
+
+      // ========== CHICKEN PIECES & BUCKETS ==========
+      {
+        id: 201, 
+        name: "2 Piece Chicken Meal", 
+        description: "2 pieces of original recipe chicken with fries and drink", 
+        price: 42, 
+        cuisine: "chicken", 
+        image: "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "15-20 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 202, 
+        name: "3 Piece Chicken Bucket", 
+        description: "3 pieces of original recipe chicken", 
+        price: 55, 
+        cuisine: "chicken", 
+        image: "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "15-20 mins",
+        spicyLevel: 2
+      },
+      {
+        id: 203, 
+        name: "5 Piece Family Bucket", 
+        description: "5 pieces of original recipe chicken for sharing", 
+        price: 85, 
+        cuisine: "chicken", 
+        image: "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "20-25 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 204, 
+        name: "Spicy Chicken Wings (6 pcs)", 
+        description: "6 pieces of spicy chicken wings", 
+        price: 35, 
+        cuisine: "chicken", 
+        image: "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "12-17 mins",
+        spicyLevel: 4
+      },
+      {
+        id: 205, 
+        name: "Chicken Strips (4 pcs)", 
+        description: "4 crispy chicken strips with dipping sauce", 
+        price: 32, 
+        cuisine: "chicken", 
+        image: "https://images.unsplash.com/photo-1562967914-608f82629710?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "10-15 mins",
+        spicyLevel: 1
+      },
+
+      // ========== VALUE DEALS ==========
+      {
+        id: 301, 
+        name: "Snack Box", 
+        description: "1 piece chicken, small fries, and drink", 
+        price: 25, 
+        cuisine: "value-deals", 
+        image: "https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "8-12 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 302, 
+        name: "Student Meal", 
+        description: "Burger, small fries, and drink", 
+        price: 28, 
+        cuisine: "value-deals", 
+        image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "10-15 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 303, 
+        name: "Family Feast", 
+        description: "8 pieces chicken, 2 large fries, 4 drinks, and 4 buns", 
+        price: 120, 
+        cuisine: "value-deals", 
+        image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "25-30 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 304, 
+        name: "Budget Box", 
+        description: "2 pieces chicken, fries, and drink", 
+        price: 35, 
+        cuisine: "value-deals", 
+        image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "12-17 mins",
+        spicyLevel: 2
+      },
+
+      // ========== STREETWISE ==========
+      {
+        id: 401, 
+        name: "Streetwise 2", 
+        description: "2 pieces chicken, chips, and drink", 
+        price: 38, 
+        cuisine: "streetwise", 
+        image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "12-17 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 402, 
+        name: "Streetwise 3", 
+        description: "3 pieces chicken, chips, and drink", 
+        price: 45, 
+        cuisine: "streetwise", 
+        image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "15-20 mins",
+        spicyLevel: 2
+      },
+      {
+        id: 403, 
+        name: "Streetwise 5", 
+        description: "5 pieces chicken, 2 chips, and 2 drinks", 
+        price: 65, 
+        cuisine: "streetwise", 
+        image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "20-25 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+
+      // ========== TOASTED ==========
+      {
+        id: 501, 
+        name: "Chicken Mayo Toast", 
+        description: "Toasted sandwich with chicken and mayo", 
+        price: 22, 
+        cuisine: "toasted", 
+        image: "https://images.unsplash.com/photo-1481070414801-51fd732d7184?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "5-8 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 502, 
+        name: "Cheese & Ham Toast", 
+        description: "Toasted sandwich with cheese and ham", 
+        price: 20, 
+        cuisine: "toasted", 
+        image: "https://images.unsplash.com/photo-1481070414801-51fd732d7184?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "5-8 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 503, 
+        name: "Bacon & Egg Toast", 
+        description: "Toasted sandwich with bacon and egg", 
+        price: 24, 
+        cuisine: "toasted", 
+        image: "https://images.unsplash.com/photo-1481070414801-51fd732d7184?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "6-10 mins",
+        spicyLevel: 1,
+        popular: true
+      },
+
+      // ========== SNACKS ==========
+      {
+        id: 601, 
+        name: "Chicken Pie", 
+        description: "Flaky pastry filled with chicken filling", 
+        price: 18, 
+        cuisine: "snacks", 
+        image: "https://images.unsplash.com/photo-1600712242805-5f78671b24da?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "3-5 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 602, 
+        name: "Sausage Roll", 
+        description: "Flaky pastry with sausage filling", 
+        price: 15, 
+        cuisine: "snacks", 
+        image: "https://images.unsplash.com/photo-1600712242805-5f78671b24da?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "3-5 mins",
+        spicyLevel: 1
+      },
+      {
+        id: 603, 
+        name: "Samosa (2 pcs)", 
+        description: "Two crispy samosas with spicy filling", 
+        price: 12, 
+        cuisine: "snacks", 
+        image: "https://images.unsplash.com/photo-1601050690597-df0568f70950?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "3-5 mins",
+        spicyLevel: 3
+      },
+
+      // ========== SIDES ==========
+      {
+        id: 701, 
+        name: "French Fries (Large)", 
+        description: "Crispy golden french fries", 
+        price: 18, 
+        cuisine: "sides", 
+        image: "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "5-8 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 702, 
+        name: "French Fries (Medium)", 
+        description: "Crispy golden french fries", 
+        price: 14, 
+        cuisine: "sides", 
+        image: "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "5-8 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 703, 
+        name: "French Fries (Small)", 
+        description: "Crispy golden french fries", 
+        price: 10, 
+        cuisine: "sides", 
+        image: "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "5-8 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 704, 
+        name: "Coleslaw", 
+        description: "Fresh cabbage and carrot salad with mayo", 
+        price: 12, 
+        cuisine: "sides", 
+        image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 705, 
+        name: "Mashed Potatoes & Gravy", 
+        description: "Creamy mashed potatoes with chicken gravy", 
+        price: 15, 
+        cuisine: "sides", 
+        image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "5-8 mins",
+        spicyLevel: 1
+      },
+
+      // ========== DESSERTS ==========
+      {
+        id: 801, 
+        name: "Chocolate Sundae", 
+        description: "Vanilla ice cream with chocolate sauce", 
+        price: 18, 
+        cuisine: "desserts", 
+        image: "https://images.unsplash.com/photo-1563805042-7684c019e1cb?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "2-4 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 802, 
+        name: "Strawberry Sundae", 
+        description: "Vanilla ice cream with strawberry sauce", 
+        price: 18, 
+        cuisine: "desserts", 
+        image: "https://images.unsplash.com/photo-1563805042-7684c019e1cb?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 803, 
+        name: "Chocolate Cake", 
+        description: "Moist chocolate cake slice", 
+        price: 22, 
+        cuisine: "desserts", 
+        image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 804, 
+        name: "Apple Pie", 
+        description: "Warm apple pie with cinnamon", 
+        price: 20, 
+        cuisine: "desserts", 
+        image: "https://images.unsplash.com/photo-1561626423-03b9f5d45c56?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+
+     
+      // ========== DRINKS - EXPANDED SELECTION (50+ DRINKS) ==========
+      {
+        id: 901, 
+        name: "Coca Cola (500ml)", 
+        description: "500ml bottle of Coca Cola", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.3,
+        prepTime: "1-2 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 902, 
+        name: "Fanta Orange (500ml)", 
+        description: "500ml bottle of Fanta Orange", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1624517452488-04869289c4ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.2,
+        prepTime: "1-2 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 903, 
+        name: "Sprite (500ml)", 
+        description: "500ml bottle of Sprite", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1629203851120-4c8da8e6f46a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.2,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 904, 
+        name: "Pepsi (500ml)", 
+        description: "500ml bottle of Pepsi", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1592150621744-aca64f48394a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.1,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 905, 
+        name: "Mineral Water (500ml)", 
+        description: "500ml bottled mineral water", 
+        price: 8, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1523362628745-0c100150b504?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.3,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 906, 
+        name: "Fresh Orange Juice", 
+        description: "Freshly squeezed orange juice", 
+        price: 18, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1628992682633-bf2d40cb595f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "3-5 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 907, 
+        name: "Fresh Pineapple Juice", 
+        description: "Freshly squeezed pineapple juice", 
+        price: 20, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1572297259980-3569c0c15292?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "4-6 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 908, 
+        name: "Fresh Mango Juice", 
+        description: "Freshly squeezed mango juice", 
+        price: 20, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "4-6 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 909, 
+        name: "Fresh Watermelon Juice", 
+        description: "Freshly squeezed watermelon juice", 
+        price: 18, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1626094309830-abbb0c99da4a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "4-6 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 910, 
+        name: "Mixed Fruit Juice", 
+        description: "Blend of orange, pineapple, and mango", 
+        price: 22, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "5-7 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 911, 
+        name: "Lemonade", 
+        description: "Fresh lemonade with mint", 
+        price: 15, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 912, 
+        name: "Iced Tea", 
+        description: "Chilled black tea with lemon", 
+        price: 14, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1561047029-3000c68339ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 913, 
+        name: "Ginger Beer", 
+        description: "Spicy ginger beer", 
+        price: 16, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.3,
+        prepTime: "1-2 mins",
+        spicyLevel: 2
+      },
+      {
+        id: 914, 
+        name: "Malt Drink", 
+        description: "Non-alcoholic malt beverage", 
+        price: 15, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1592150621744-aca64f48394a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.2,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 915, 
+        name: "Smoothie (Berry)", 
+        description: "Mixed berry smoothie with yogurt", 
+        price: 25, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1577805947697-89e18249d767?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "6-8 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 916, 
+        name: "Smoothie (Banana)", 
+        description: "Banana smoothie with milk and honey", 
+        price: 22, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1577805947697-89e18249d767?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "6-8 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 917, 
+        name: "Coconut Water", 
+        description: "Fresh coconut water", 
+        price: 20, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1553279768-865429fa0078?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "2-4 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 918, 
+        name: "Hot Chocolate", 
+        description: "Rich hot chocolate with cream", 
+        price: 18, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 919, 
+        name: "Coffee (Regular)", 
+        description: "Freshly brewed coffee", 
+        price: 14, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 920, 
+        name: "Cappuccino", 
+        description: "Espresso with steamed milk foam", 
+        price: 22, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1572442388796-11668a67e53d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "4-6 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 921, 
+        name: "Tea (English Breakfast)", 
+        description: "Traditional English tea with milk", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.3,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 922, 
+        name: "Herbal Tea (Mint)", 
+        description: "Fresh mint herbal tea", 
+        price: 14, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1561047029-3000c68339ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 923, 
+        name: "Iced Coffee", 
+        description: "Chilled coffee with milk", 
+        price: 18, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "4-6 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 924, 
+        name: "Energy Drink", 
+        description: "Carbonated energy drink", 
+        price: 16, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1624517452488-04869289c4ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.2,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 925, 
+        name: "Milkshake (Chocolate)", 
+        description: "Chocolate milkshake with ice cream", 
+        price: 25, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1577805947697-89e18249d767?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "5-7 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 926, 
+        name: "Milkshake (Strawberry)", 
+        description: "Strawberry milkshake with ice cream", 
+        price: 25, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1577805947697-89e18249d767?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "5-7 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 927, 
+        name: "Milkshake (Vanilla)", 
+        description: "Vanilla milkshake with ice cream", 
+        price: 25, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1577805947697-89e18249d767?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "5-7 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 928, 
+        name: "Sparkling Water", 
+        description: "Carbonated mineral water", 
+        price: 10, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1523362628745-0c100150b504?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.2,
+        prepTime: "1-2 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 929, 
+        name: "Tropical Punch", 
+        description: "Mix of tropical fruit juices", 
+        price: 20, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "4-6 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 930, 
+        name: "Ginger & Lime", 
+        description: "Refreshing ginger and lime drink", 
+        price: 16, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "3-5 mins",
+        spicyLevel: 1
+      },
+
+      // ========== GHANAIAN TRADITIONAL DRINKS ==========
+      {
+        id: 931, 
+        name: "Sobolo (Hibiscus Tea)", 
+        description: "Traditional Ghanaian hibiscus tea", 
+        price: 15, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1561047029-3000c68339ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "5-7 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 932, 
+        name: "Asaana", 
+        description: "Traditional fermented maize drink", 
+        price: 12, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "2-4 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 933, 
+        name: "Palm Wine", 
+        description: "Traditional fermented palm sap", 
+        price: 25, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1592150621744-aca64f48394a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "1-2 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 934, 
+        name: "Lamugin (Ginger Drink)", 
+        description: "Strong ginger drink with spices", 
+        price: 14, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.4,
+        prepTime: "3-5 mins",
+        spicyLevel: 3
+      },
+      {
+        id: 935, 
+        name: "Bissap", 
+        description: "West African hibiscus drink", 
+        price: 15, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1561047029-3000c68339ca?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "5-7 mins",
+        spicyLevel: 0
+      },
+
+      // ========== BRITISH DRINKS ==========
+      {
+        id: 936, 
+        name: "Earl Grey Tea", 
+        description: "Classic British Earl Grey tea", 
+        price: 16, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.5,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 937, 
+        name: "English Breakfast Tea", 
+        description: "Traditional English breakfast tea", 
+        price: 14, 
+        cuisine: "drinks", 
+        image: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "3-5 mins",
+        spicyLevel: 0
+      },
+      {
+        id: 938, 
+        name: "British Lemonade", 
+        description: "Traditional British cloudy lemonade", 
+        price: 16, 
+        cuisine: "drinks", 
+       
+
+      // ========== GHANAIAN DISHES (existing) ==========
+      
+        id: 1, 
+        name: "Jollof Rice with Chicken", 
+        description: "Delicious Ghanaian jollof rice with grilled chicken, coleslaw and fried plantain", 
+        price: 45, 
+        cuisine: "ghanaian", 
+        image: "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.8,
+        prepTime: "25-30 mins",
+        spicyLevel: 2,
+        popular: true
+      },
+      {
+        id: 2, 
+        name: "Waakye with Fish", 
+        description: "Traditional waakye with fried fish, spaghetti, gari, and shito", 
+        price: 35, 
+        cuisine: "ghanaian", 
+        image: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.6,
+        prepTime: "20-25 mins",
+        spicyLevel: 3,
+        popular: true
+      },
+
+      // ========== BRITISH DISHES (existing) ==========
+      {
+        id: 1001, 
+        name: "Fish & Chips", 
+        description: "Classic beer-battered cod with chunky chips, mushy peas and tartar sauce", 
+        price: 65, 
+        cuisine: "british", 
+        image: "https://images.unsplash.com/photo-1579208030886-b937da0925dc?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.7,
+        prepTime: "20-25 mins",
+        spicyLevel: 0,
+        popular: true
+      },
+      {
+        id: 1002, 
+        name: "Sunday Roast", 
+        description: "Roast beef with Yorkshire pudding, roast potatoes and vegetables", 
+        price: 75, 
+        cuisine: "british", 
+        image: "https://images.unsplash.com/photo-1432139555190-58524dae6a55?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        rating: 4.9,
+        prepTime: "60+ mins",
+        spicyLevel: 0,
+        popular: true
+      }
+    ];
+
+    // ========== STATE ==========
+        // ========== STATE ==========
+    let cart = [];
+    let currentUser = null;
+    let quantities = {};
+    let currentCuisineFilter = 'all';
+    let currentOrderFilter = 'food';
+    let selectedEventType = '';
+    let deliveryStatus = 'checking';
+    let selectedLocation = null;
+    let distanceCharge = 0;
+    let map = null;
+    let marker = null;
+    let isWithinAkwapim = false;
+    let storeMap = null;
+    
+    
+  
+    // ========== INITIALIZATION ==========
+    document.addEventListener('DOMContentLoaded', function() {
+      // Initialize quantities for all menu items
+      menuItems.forEach(item => {
+        quantities[item.id] = 1;
+      });
+      
+      // Check authentication status
+      checkAuthStatus();
+      
+      // Render the menu
+      renderMenu();
+      
+      // Update cart count
+      updateCartCount();
+      
+      // Update delivery status
+      updateDeliveryStatus();
+      updateStoreHoursUI();
+      
+      // Set up form enter key support
+      setupFormEnterKeySupport();
+      
+      // Update delivery status every minute
+      setInterval(updateDeliveryStatus, 60000);
+      setInterval(updateStoreHoursUI, 60000);
+      
+      // Initialize hamburger menu
+      initHamburgerMenu();
+      
+      // Initialize map when cart tab is shown
+      const observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+          if (mutation.target.id === 'cartTab' && mutation.target.classList.contains('active')) {
+            initMap();
+          }
+          if (mutation.target.id === 'storeTab' && mutation.target.classList.contains('active')) {
+            initStoreMap();
+          }
+        });
+      });
+      
+      observer.observe(document.getElementById('cartTab'), { attributes: true, attributeFilter: ['class'] });
+      observer.observe(document.getElementById('storeTab'), { attributes: true, attributeFilter: ['class'] });
+    });
+
+    // ========== STORE INFO FUNCTIONS ==========
+    function updateStoreHoursUI() {
+      const now = new Date();
+      const currentDay = now.getDay();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      
+      const deliveryStart = DELIVERY_CONFIG.startHour * 60 + DELIVERY_CONFIG.startMinute;
+      const deliveryEnd = DELIVERY_CONFIG.endHour * 60 + DELIVERY_CONFIG.endMinute;
+      
+      const isStoreOpen = currentTime >= deliveryStart && currentTime <= deliveryEnd;
+      
+      // Update hero status
+      const storeHoursStatus = document.getElementById('storeHoursStatus');
+      const storeStatusBadge = document.getElementById('storeStatusBadge');
+      const storeStatusText = document.getElementById('storeStatusText');
+      
+      if (isStoreOpen) {
+        storeHoursStatus.textContent = 'Open Now';
+        storeHoursStatus.classList.remove('closed');
+        storeStatusText.textContent = 'Store Open Now';
+        storeStatusBadge.style.background = 'rgba(39, 174, 96, 0.2)';
+      } else {
+        storeHoursStatus.textContent = 'Closed';
+        storeHoursStatus.classList.add('closed');
+        storeStatusText.textContent = 'Store Closed';
+        storeStatusBadge.style.background = 'rgba(231, 76, 60, 0.2)';
+      }
+      
+      // Update hours list
+      const storeHoursList = document.getElementById('storeHoursList');
+      let html = '';
+      
+      STORE_HOURS.forEach((day, index) => {
+        const isCurrentDay = index === currentDay;
+        const dayClass = isCurrentDay ? 'current-day' : '';
+        
+        html += `
+          <li class="${dayClass}">
+            <span>${day.day}</span>
+            <span>${day.hours}</span>
+          </li>
+        `;
+      });
+      
+      storeHoursList.innerHTML = html;
+    }
+
+    function initStoreMap() {
+      if (storeMap) {
+        storeMap.remove();
+        storeMap = null;
+      }
+
+      storeMap = L.map('storeMap').setView([AKROPONG_COORDS.lat, AKROPONG_COORDS.lng], 15);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 18,
+      }).addTo(storeMap);
+
+      const restaurantIcon = L.divIcon({
+        html: '<div style="background-color: #e74c3c; color: white; padding: 12px; border-radius: 50%; border: 4px solid white; box-shadow: 0 3px 10px rgba(0,0,0,0.3);"><i class="fas fa-store"></i></div>',
+        iconSize: [50, 50],
+        iconAnchor: [25, 25],
+        className: 'store-location-marker'
+      });
+
+      L.marker([AKROPONG_COORDS.lat, AKROPONG_COORDS.lng], { icon: restaurantIcon })
+        .addTo(storeMap)
+        .bindPopup(`
+          <div style="text-align: center;">
+            <h3 style="margin: 0 0 10px 0; color: #e74c3c;">DelishMinerals Restaurant</h3>
+            <p style="margin: 0 0 5px 0;"><strong>Address:</strong><br>Akropong, Akwapim Region</p>
+            <p style="margin: 0 0 5px 0;"><strong>Phone:</strong> (030) 825-1000</p>
+            <p style="margin: 0;"><strong>Hours:</strong> 9:00 AM - 9:00 PM Daily</p>
+          </div>
+        `)
+        .openPopup();
+
+      L.circle([AKROPONG_COORDS.lat, AKROPONG_COORDS.lng], {
+        color: '#e74c3c',
+        fillColor: '#e74c3c',
+        fillOpacity: 0.1,
+        radius: 5000
+      }).addTo(storeMap).bindPopup('Approximate delivery area: Akwapim Region');
+    }
+
+    // ========== GPS MAP FUNCTIONS ==========
+    function initMap() {
+      if (map) {
+        map.remove();
+        map = null;
+      }
+
+      map = L.map('map').setView([AKROPONG_COORDS.lat, AKROPONG_COORDS.lng], 13);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 18,
+      }).addTo(map);
+
+      const restaurantIcon = L.divIcon({
+        html: '<div style="background-color: #e74c3c; color: white; padding: 8px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"><i class="fas fa-store"></i></div>',
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+        className: 'restaurant-marker'
+      });
+
+      L.marker([AKROPONG_COORDS.lat, AKROPONG_COORDS.lng], { icon: restaurantIcon })
+        .addTo(map)
+        .bindPopup('<b>DelishMinerals Restaurant</b><br>Akropong, Akwapim Region')
+        .openPopup();
+
+      map.on('click', function(e) {
+        updateLocation(e.latlng.lat, e.latlng.lng);
+      });
+
+      initGeocoder();
+
+      if (selectedLocation) {
+        updateLocation(selectedLocation.lat, selectedLocation.lng);
+      }
+    }
+
+    function initGeocoder() {
+      const searchInput = document.getElementById('locationSearch');
+      let timeout = null;
+
+      searchInput.addEventListener('input', function() {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+          if (this.value.trim().length > 2) {
+            searchLocation(this.value);
+          }
+        }, 500);
+      });
+
+      searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          searchLocation(this.value);
+        }
+      });
+    }
+
+    function searchLocation(query) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Akwapim, Ghana')}&limit=5`;
+      
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          if (data && data.length > 0) {
+            const result = data[0];
+            const lat = parseFloat(result.lat);
+            const lng = parseFloat(result.lon);
+            
+            updateLocation(lat, lng);
+            map.setView([lat, lng], 15);
+          } else {
+            showSuccessModal('Location Not Found', 'Please try a different search term or select a location on the map.');
+          }
+        })
+        .catch(error => {
+          console.error('Geocoding error:', error);
+        });
+    }
+
+    function getUserLocation() {
+      if (!navigator.geolocation) {
+        showSuccessModal('Geolocation Not Supported', 'Your browser does not support geolocation. Please select a location on the map.');
+        return;
+      }
+
+      document.getElementById('locationInfo').style.display = 'none';
+      
+      showSuccessModal('Getting Location', 'Please allow location access to use your current position.');
+
+      navigator.geolocation.getCurrentPosition(
+        function(position) {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          
+          if (lat >= AKWAPIM_BOUNDS.south && lat <= AKWAPIM_BOUNDS.north &&
+              lng >= AKWAPIM_BOUNDS.west && lng <= AKWAPIM_BOUNDS.east) {
+            updateLocation(lat, lng);
+            map.setView([lat, lng], 15);
+          } else {
+            showSuccessModal('Outside Delivery Area', 'Your current location is outside the Akwapim delivery area. Please select a location within Akwapim region.');
+          }
+        },
+        function(error) {
+          console.error('Geolocation error:', error);
+          showSuccessModal('Location Error', 'Unable to get your location. Please select a location on the map.');
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    function updateLocation(lat, lng) {
+      selectedLocation = { lat: lat, lng: lng };
+      
+      isWithinAkwapim = (
+        lat >= AKWAPIM_BOUNDS.south && lat <= AKWAPIM_BOUNDS.north &&
+        lng >= AKWAPIM_BOUNDS.west && lng <= AKWAPIM_BOUNDS.east
+      );
+
+      if (marker) {
+        marker.remove();
+      }
+
+      const userIcon = L.divIcon({
+        html: '<div style="background-color: #27ae60; color: white; padding: 8px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"><i class="fas fa-map-marker-alt"></i></div>',
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+        className: 'user-marker'
+      });
+
+      marker = L.marker([lat, lng], { icon: userIcon, draggable: true })
+        .addTo(map)
+        .bindPopup('<b>Your Delivery Location</b><br>Drag to adjust')
+        .openPopup();
+
+      marker.on('dragend', function() {
+        const newLatLng = marker.getLatLng();
+        updateLocation(newLatLng.lat, newLatLng.lng);
+      });
+
+      calculateDistanceAndTime(lat, lng);
+      getAddress(lat, lng);
+      
+      renderCart();
+    }
+
+    function calculateDistanceAndTime(lat, lng) {
+      const R = 6371;
+      const dLat = (lat - AKROPONG_COORDS.lat) * Math.PI / 180;
+      const dLng = (lng - AKROPONG_COORDS.lng) * Math.PI / 180;
+      const a = 
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(AKROPONG_COORDS.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) *
+        Math.sin(dLng/2) * Math.sin(dLng/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const distance = R * c;
+
+      const travelTimeMinutes = Math.round((distance / 30) * 60);
+
+      document.getElementById('distanceInfo').textContent = `${distance.toFixed(1)} km`;
+      document.getElementById('travelTime').textContent = `${travelTimeMinutes} minutes`;
+
+      distanceCharge = travelTimeMinutes > 40 ? 10 : 0;
+      
+      const warningDiv = document.getElementById('distanceWarning');
+      if (distanceCharge > 0) {
+        warningDiv.style.display = 'block';
+      } else {
+        warningDiv.style.display = 'none';
+      }
+
+      const statusElement = document.getElementById('locationStatus');
+      if (isWithinAkwapim) {
+        statusElement.innerHTML = '<span style="color: var(--success);">✓ Within Akwapim Delivery Area</span>';
+        statusElement.style.color = 'var(--success)';
+      } else {
+        statusElement.innerHTML = '<span style="color: var(--primary);">⚠️ Outside Akwapim - Delivery may not be available</span>';
+        statusElement.style.color = 'var(--primary)';
+      }
+
+      document.getElementById('locationInfo').style.display = 'block';
+    }
+
+    function getAddress(lat, lng) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+      
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          if (data && data.display_name) {
+            let address = data.display_name;
+            if (address.length > 100) {
+              address = address.substring(0, 100) + '...';
+            }
+            document.getElementById('selectedAddress').textContent = address;
+          } else {
+            document.getElementById('selectedAddress').textContent = `Location near ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+          }
+        })
+        .catch(error => {
+          console.error('Reverse geocoding error:', error);
+          document.getElementById('selectedAddress').textContent = `Location near ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        });
+    }
+
+    // ========== HAMBURGER MENU FUNCTIONS ==========
+    function initHamburgerMenu() {
+      const hamburgerMenu = document.getElementById('hamburgerMenu');
+      const mobileMenu = document.getElementById('mobileMenu');
+      const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+      
+      mobileMenuOverlay.addEventListener('click', closeMobileMenu);
+      
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+          closeMobileMenu();
+        }
+      });
+    }
+
+    function toggleMobileMenu() {
+      const mobileMenu = document.getElementById('mobileMenu');
+      const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+      const hamburgerMenu = document.getElementById('hamburgerMenu');
+      
+      if (mobileMenu.classList.contains('show')) {
+        closeMobileMenu();
+      } else {
+        openMobileMenu();
+      }
+    }
+
+    function openMobileMenu() {
+      const mobileMenu = document.getElementById('mobileMenu');
+      const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+      const hamburgerMenu = document.getElementById('hamburgerMenu');
+      
+      mobileMenu.classList.add('show');
+      mobileMenuOverlay.classList.add('show');
+      hamburgerMenu.classList.add('active');
+      
+      const spans = hamburgerMenu.querySelectorAll('span');
+      spans[0].style.transform = 'rotate(45deg) translate(5px, 5px)';
+      spans[1].style.opacity = '0';
+      spans[2].style.transform = 'rotate(-45deg) translate(7px, -6px)';
+    }
+
+    function closeMobileMenu() {
+      const mobileMenu = document.getElementById('mobileMenu');
+      const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+      const hamburgerMenu = document.getElementById('hamburgerMenu');
+      
+      mobileMenu.classList.remove('show');
+      mobileMenuOverlay.classList.remove('show');
+      hamburgerMenu.classList.remove('active');
+      
+      const spans = hamburgerMenu.querySelectorAll('span');
+      spans[0].style.transform = 'none';
+      spans[1].style.opacity = '1';
+      spans[2].style.transform = 'none';
+    }
+
+    // ========== MOBILE MENU FUNCTIONS ==========
+   function openContact() {
+  showSuccessModal('Contact Us', 
+    '<strong>Phone:</strong> (059) 355 9715<br>' +
+    '<strong>Email:</strong> info@delishminerals.com<br>' +
+    '<strong>Address:</strong> Akropong, Akwapim Region, Ghana<br><br>' +
+    '<strong>Business Hours:</strong> 9:00 AM - 9:00 PM Daily<br><br>' +
+    '<strong>Message Us On:</strong><br>' +
+    '<div style="display: flex; gap: 15px; margin-top: 10px; justify-content: center;">' +
+    '  <a href="https://wa.me/233308251000?text=Hello%20DelishMinerals,%20I%20would%20like%20to%20inquire%20about..." target="_blank" style="color: #25D366; font-size: 24px;"><i class="fab fa-whatsapp"></i></a>' +
+    '  <a href="https://www.facebook.com/DelishMinerals" target="_blank" style="color: #1877F2; font-size: 24px;"><i class="fab fa-facebook"></i></a>' +
+    '  <a href="https://www.linkedin.com/company/delishminerals" target="_blank" style="color: #0A66C2; font-size: 24px;"><i class="fab fa-linkedin"></i></a>' +
+    '  <a href="https://t.me/DelishMinerals" target="_blank" style="color: #0088CC; font-size: 24px;"><i class="fab fa-telegram"></i></a>' +
+    '</div>'
+  );
+}
+
+    function openAbout() {
+      showSuccessModal('About DelishMinerals', 
+        'DelishMinerals offers authentic Ghanaian and British cuisine, bringing you the best of both worlds.<br><br>' +
+        '<strong>Our Mission:</strong> To provide delicious, high-quality food with excellent service to the Akwapim community.<br><br>' +
+        '<strong>Services:</strong><br>' +
+        '• Food Delivery within Akwapim<br>' +
+        '• Event Catering (Weddings, Birthdays, Funerals)<br>' +
+        '• Restaurant Dining<br>' +
+        '• Takeaway Orders'
+      );
+    }
+
+    function openAccount() {
+      if (!currentUser) {
+        showAuthModal();
+      } else {
+        showSuccessModal('My Account', 
+          `<strong>Name:</strong> ${currentUser.name}<br>
+           <strong>Email:</strong> ${currentUser.email}<br>
+           <strong>Phone:</strong> ${currentUser.phone}<br>
+           <strong>Address:</strong> ${currentUser.address}<br><br>
+           <strong>Member since:</strong> ${new Date(currentUser.createdAt).toLocaleDateString()}`
+        );
+      }
+    }
+
+    // ========== DELIVERY FUNCTIONS ==========
+    function updateDeliveryStatus() {
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      
+      const deliveryStart = DELIVERY_CONFIG.startHour * 60 + DELIVERY_CONFIG.startMinute;
+      const deliveryEnd = DELIVERY_CONFIG.endHour * 60 + DELIVERY_CONFIG.endMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      
+      const statusBanner = document.getElementById('deliveryStatus');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      
+      if (currentTime >= deliveryStart && currentTime <= deliveryEnd) {
+        if (currentTime <= lastOrderTime) {
+          statusBanner.classList.add('open');
+          statusBanner.classList.remove('closed');
+          statusDot.classList.add('open');
+          statusDot.classList.remove('closed');
+          statusText.textContent = 'Delivery Window OPEN (9:00 AM - 9:00 PM)';
+          deliveryStatus = 'open';
+        } else {
+          statusBanner.classList.remove('open');
+          statusBanner.classList.add('closed');
+          statusDot.classList.remove('open');
+          statusDot.classList.add('closed');
+          statusText.textContent = 'Delivery preparing (9:00 AM - 9:00 PM) - No new orders accepted';
+          deliveryStatus = 'preparing';
+        }
+      } else if (currentTime < deliveryStart) {
+        const hoursUntilOpen = Math.floor((deliveryStart - currentTime) / 60);
+        const minutesUntilOpen = (deliveryStart - currentTime) % 60;
+        
+        if (hoursUntilOpen > 0) {
+          statusText.textContent = `Next delivery: Today ${DELIVERY_CONFIG.startHour}:${DELIVERY_CONFIG.startMinute.toString().padStart(2, '0')} AM (Orders close at ${DELIVERY_CONFIG.lastOrderHour}:${DELIVERY_CONFIG.lastOrderMinute.toString().padStart(2, '0')} PM)`;
+        } else {
+          statusText.textContent = `Next delivery in ${minutesUntilOpen} minutes (${DELIVERY_CONFIG.startHour}:${DELIVERY_CONFIG.startMinute.toString().padStart(2, '0')} AM - ${DELIVERY_CONFIG.endHour}:${DELIVERY_CONFIG.endMinute.toString().padStart(2, '0')} PM)`;
+        }
+        
+        statusBanner.classList.remove('open');
+        statusBanner.classList.remove('closed');
+        statusDot.classList.remove('open');
+        statusDot.classList.remove('closed');
+        deliveryStatus = 'pending';
+      } else if (currentTime > deliveryEnd) {
+        statusBanner.classList.add('closed');
+        statusBanner.classList.remove('open');
+        statusDot.classList.add('closed');
+        statusDot.classList.remove('open');
+        statusText.textContent = `Delivery closed. Opens tomorrow at ${DELIVERY_CONFIG.startHour}:${DELIVERY_CONFIG.startMinute.toString().padStart(2, '0')} AM`;
+        deliveryStatus = 'closed';
+      }
+    }
+
+    // ========== MENU FUNCTIONS ==========
+    function renderMenu() {
+      const menuGrid = document.getElementById('menuGrid');
+      const filteredItems = currentCuisineFilter === 'all' 
+        ? menuItems 
+        : menuItems.filter(item => item.cuisine === currentCuisineFilter);
+      
+      if (filteredItems.length === 0) {
+        menuGrid.innerHTML = `
+          <div class="empty-state" style="grid-column: 1/-1;">
+            <i class="fas fa-utensils"></i>
+            <h3>No items found</h3>
+            <p>Try selecting a different category</p>
+          </div>
+        `;
+        return;
+      }
+
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      const isOrderingClosed = currentTime > lastOrderTime;
+
+      menuGrid.innerHTML = filteredItems.map(item => {
+        const isDisabled = isOrderingClosed || !currentUser;
+        const ratingStars = generateRatingStars(item.rating);
+        const cuisineDisplay = getCuisineDisplay(item.cuisine);
+        
+        return `
+          <div class="menu-card">
+            <div class="menu-img-container">
+              <img src="${item.image}" alt="${item.name}" class="menu-img" loading="lazy">
+              <div class="food-category">${cuisineDisplay}</div>
+              <div class="food-rating">
+                ${ratingStars}
+                <span>${item.rating}</span>
+              </div>
+            </div>
+            <div class="menu-info">
+              <div class="menu-header">
+                <div class="menu-name">${item.name}</div>
+                <span class="cuisine-badge ${item.cuisine}">
+                  ${getCuisineCode(item.cuisine)}
+                </span>
+              </div>
+              <div class="menu-desc">${item.description}</div>
+              <div class="food-details">
+                <div class="menu-price">GH₵ ${item.price.toFixed(2)}</div>
+                <div class="prep-time">
+                  <i class="fas fa-clock"></i>
+                  <span>${item.prepTime}</span>
+                </div>
+              </div>
+              <div class="menu-actions">
+                <div class="quantity-control">
+                  <button class="quantity-btn" onclick="changeQuantity(${item.id}, -1)">−</button>
+                  <span class="quantity" id="qty-${item.id}">${quantities[item.id]}</span>
+                  <button class="quantity-btn" onclick="changeQuantity(${item.id}, 1)">+</button>
+                </div>
+                <button class="add-to-cart ${isDisabled ? 'disabled' : ''}" 
+                        onclick="${isDisabled ? 'handleDisabledAddToCart()' : `addToCart(${item.id})`}">
+                  <i class="fas fa-cart-plus"></i> 
+                  ${isDisabled ? (isOrderingClosed ? 'Ordering Closed' : 'Sign In to Order') : 'Add to Cart'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getCuisineDisplay(cuisine) {
+      const cuisineMap = {
+        'burgers': 'Burger',
+        'chicken': 'Chicken',
+        'value-deals': 'Value Deal',
+        'streetwise': 'Streetwise',
+        'toasted': 'Toasted',
+        'snacks': 'Snack',
+        'sides': 'Side',
+        'desserts': 'Dessert',
+        'drinks': 'Drink',
+        'ghanaian': 'Ghanaian',
+        'british': 'British'
+      };
+      return cuisineMap[cuisine] || cuisine;
+    }
+
+    function getCuisineCode(cuisine) {
+      const codeMap = {
+        'burgers': 'BG',
+        'chicken': 'CH',
+        'value-deals': 'VD',
+        'streetwise': 'SW',
+        'toasted': 'TD',
+        'snacks': 'SK',
+        'sides': 'SD',
+        'desserts': 'DS',
+        'drinks': 'DR',
+        'ghanaian': 'GH',
+        'british': 'UK'
+      };
+      return codeMap[cuisine] || cuisine.substring(0, 2).toUpperCase();
+    }
+
+    function generateRatingStars(rating) {
+      let stars = '';
+      const fullStars = Math.floor(rating);
+      const hasHalfStar = rating % 1 >= 0.5;
+      
+      for (let i = 0; i < 5; i++) {
+        if (i < fullStars) {
+          stars += '<i class="fas fa-star" style="color: #f39c12;"></i>';
+        } else if (i === fullStars && hasHalfStar) {
+          stars += '<i class="fas fa-star-half-alt" style="color: #f39c12;"></i>';
+        } else {
+          stars += '<i class="far fa-star" style="color: #f39c12;"></i>';
+        }
+      }
+      return stars;
+    }
+
+    function filterCuisine(cuisine) {
+      currentCuisineFilter = cuisine;
+      
+      document.querySelectorAll('.cuisine-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      
+      const tabs = document.querySelectorAll('.cuisine-tab');
+      for (let tab of tabs) {
+        if ((cuisine === 'all' && tab.textContent.includes('All Items')) ||
+            (cuisine === 'burgers' && tab.textContent.includes('Burgers')) ||
+            (cuisine === 'chicken' && tab.textContent.includes('Chicken')) ||
+            (cuisine === 'value-deals' && tab.textContent.includes('Value Deals')) ||
+            (cuisine === 'streetwise' && tab.textContent.includes('Streetwise')) ||
+            (cuisine === 'toasted' && tab.textContent.includes('Toasted')) ||
+            (cuisine === 'snacks' && tab.textContent.includes('Snacks')) ||
+            (cuisine === 'sides' && tab.textContent.includes('Sides')) ||
+            (cuisine === 'desserts' && tab.textContent.includes('Desserts')) ||
+            (cuisine === 'drinks' && tab.textContent.includes('Drinks')) ||
+            (cuisine === 'ghanaian' && tab.textContent.includes('Ghanaian')) ||
+            (cuisine === 'british' && tab.textContent.includes('British'))) {
+          tab.classList.add('active');
+          break;
+        }
+      }
+      
+      renderMenu();
+    }
+
+    function changeQuantity(itemId, change) {
+      if (quantities[itemId] + change > 0) {
+        quantities[itemId] += change;
+        const quantityElement = document.getElementById(`qty-${itemId}`);
+        if (quantityElement) {
+          quantityElement.textContent = quantities[itemId];
+        }
+      }
+    }
+
+    function handleDisabledAddToCart() {
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      
+      if (currentTime > lastOrderTime) {
+        showSuccessModal('Ordering Closed', 'Daily ordering has closed at 8:00 PM. Please order again tomorrow.');
+      } else if (!currentUser) {
+        showAuthModal();
+      }
+    }
+
+    function addToCart(itemId) {
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      
+      if (currentTime > lastOrderTime) {
+        showSuccessModal('Ordering Closed', 'Daily ordering has closed at 8:00 PM. Please order again tomorrow.');
+        return;
+      }
+      
+      if (!currentUser) {
+        showAuthModal();
+        return;
+      }
+      
+      const item = menuItems.find(i => i.id === itemId);
+      const quantity = quantities[itemId];
+      
+      const existingItemIndex = cart.findIndex(cartItem => cartItem.id === itemId);
+      
+      if (existingItemIndex !== -1) {
+        cart[existingItemIndex].quantity += quantity;
+      } else {
+        cart.push({
+          ...item,
+          quantity: quantity,
+          cartId: Date.now() + Math.random()
+        });
+      }
+      
+      updateCartCount();
+      showSuccessModal('Item Added', `${quantity} × ${item.name} added to cart!`);
+      
+      quantities[itemId] = 1;
+      const quantityElement = document.getElementById(`qty-${itemId}`);
+      if (quantityElement) {
+        quantityElement.textContent = 1;
+      }
+    }
+
+    // ========== CART FUNCTIONS ==========
+    function updateCartCount() {
+      const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
+      document.getElementById('cartCount').textContent = totalItems;
+    }
+
+    function renderCart() {
+      const cartList = document.getElementById('cartList');
+      
+      if (!currentUser) {
+        cartList.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-shopping-cart" style="font-size: 64px; color: var(--primary); margin-bottom: 20px;"></i>
+            <h3>Please Sign In</h3>
+            <p>You need to be logged in to view your cart and place orders.</p>
+            <button class="btn btn-primary" onclick="showAuthModal()" style="margin-top: 20px;">
+              <i class="fas fa-sign-in-alt"></i> Sign In
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      if (cart.length === 0) {
+        cartList.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-shopping-cart"></i>
+            <h3>Your cart is empty</h3>
+            <p>Add some delicious dishes to get started!</p>
+            <button class="btn btn-primary" onclick="showTab('menu')" style="margin-top: 20px;">
+              <i class="fas fa-utensils"></i> Browse Menu
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      if (!selectedLocation) {
+        cartList.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-map-marker-alt"></i>
+            <h3>Select Delivery Location First</h3>
+            <p>Please select your delivery location on the map above before viewing your cart.</p>
+            <p style="color: var(--warning); margin-top: 10px;">
+              <i class="fas fa-exclamation-circle"></i> 
+              You must select a location within Akwapim region to proceed with your order.
+            </p>
+          </div>
+        `;
+        return;
+      }
+      
+      if (!isWithinAkwapim) {
+        cartList.innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-map-marker-alt"></i>
+            <h3>Outside Delivery Area</h3>
+            <p>Your selected location is outside our delivery area (Akwapim region).</p>
+            <p style="color: var(--primary); margin-top: 10px;">
+              <i class="fas fa-info-circle"></i> 
+              Please select a location within Akwapim region to proceed with your order.
+            </p>
+            <button class="btn btn-primary" onclick="getUserLocation()" style="margin-top: 20px;">
+              <i class="fas fa-location-crosshairs"></i> Use My Location
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      let html = '';
+      let subtotal = 0;
+      
+      cart.forEach(item => {
+        const itemTotal = item.price * item.quantity;
+        subtotal += itemTotal;
+        
+        const cuisineType = getCuisineDisplay(item.cuisine);
+        
+        html += `
+          <div class="order-item">
+            <div class="order-info">
+              <div class="order-name">${item.name}</div>
+              <div class="order-details">${cuisineType} | Quantity: ${item.quantity}</div>
+            </div>
+            <div class="order-price">GH₵ ${itemTotal.toFixed(2)}</div>
+            <button class="btn-cancel" onclick="removeFromCart('${item.cartId}')">
+              <i class="fas fa-trash"></i> Remove
+            </button>
+          </div>
+        `;
+      });
+      
+      const deliveryFee = subtotal >= 100 ? 0 : 15;
+      const total = subtotal + deliveryFee + distanceCharge;
+      
+      html += `
+        <div class="cart-summary">
+          <div class="summary-row">
+            <span>Subtotal:</span>
+            <span>GH₵ ${subtotal.toFixed(2)}</span>
+          </div>
+          <div class="summary-row">
+            <span>Delivery Fee:</span>
+            <span>${deliveryFee === 0 ? '<span style="color: var(--success);">FREE</span>' : `GH₵ ${deliveryFee.toFixed(2)}`}</span>
+          </div>
+          ${deliveryFee === 0 ? '<div class="summary-row" style="color: var(--success); font-size: 14px;"><span>✓ Free delivery on orders above GH₵ 100</span></div>' : ''}
+          ${distanceCharge > 0 ? `
+            <div class="summary-row" style="color: var(--warning);">
+              <span>Distance Charge (40+ minutes):</span>
+              <span>GH₵ ${distanceCharge.toFixed(2)}</span>
+            </div>
+            <div class="summary-row" style="color: var(--warning); font-size: 14px;">
+              <span><i class="fas fa-exclamation-circle"></i> Location is over 40 minutes from Akropong</span>
+            </div>
+          ` : ''}
+          <div class="summary-row total">
+            <span>Total:</span>
+            <span>GH₵ ${total.toFixed(2)}</span>
+          </div>
+          <button class="btn btn-success" onclick="checkout()" style="width: 100%; margin-top: 20px;">
+            <i class="fas fa-check"></i> Place Order
+          </button>
+
+                </div>
+      
+      <!-- Payment Gateway Section -->
+      <div class="payment-gateway" id="paymentGateway" style="display: none;">
+        <div class="payment-header">
+          <i class="fas fa-money-bill-wave"></i>
+          <h3>Mobile Money Payment</h3>
+        </div>
+        
+        <p style="color: var(--gray); margin-bottom: 20px; text-align: center;">
+          Select your preferred mobile money provider and send the exact amount to the provided number.
+        </p>
+        
+        <div class="payment-options">
+          <div class="payment-option mtn" onclick="selectPayment('mtn')">
+            <i class="fas fa-sim-card"></i>
+            <div class="payment-number">024 123 4567</div>
+            <div class="payment-name">MTN Mobile Money</div>
+          </div>
+          
+          <div class="payment-option airteltigo" onclick="selectPayment('airteltigo')">
+            <i class="fas fa-mobile-alt"></i>
+            <div class="payment-number">027 987 6543</div>
+            <div class="payment-name">AirtelTigo Money</div>
+          </div>
+          
+          <div class="payment-option telecel" onclick="selectPayment('telecel')">
+            <i class="fas fa-bolt"></i>
+            <div class="payment-number">020 555 1234</div>
+            <div class="payment-name">Telecel (Vodafone Cash)</div>
+          </div>
+        </div>
+        
+        <div class="payment-reference">
+          <h4 style="color: var(--dark); margin-bottom: 10px;">
+            <i class="fas fa-hashtag"></i> Reference Number
+          </h4>
+          <p style="font-size: 14px; color: var(--gray); margin-bottom: 10px;">
+            Use this reference number when making payment:
+          </p>
+          <div class="reference-number">
+            <span id="referenceNumber">DM-000001</span>
+            <button class="copy-btn" onclick="copyReference()">
+              <i class="fas fa-copy"></i> Copy
+            </button>
+          </div>
+        </div>
+        
+        <div class="payment-instructions">
+          <h4><i class="fas fa-info-circle"></i> Payment Instructions</h4>
+          <ol>
+            <li>Select your mobile money provider above</li>
+            <li>Send <strong>GH₵ <span id="paymentAmount">0.00</span></strong> to the number shown</li>
+            <li>Use the reference number above as the payment reference</li>
+            <li>Click "I have made payment" after completing the transaction</li>
+            <li>We'll verify your payment within 5-10 minutes</li>
+          </ol>
+        </div>
+        
+        <div class="payment-warning">
+          <h4><i class="fas fa-exclamation-circle"></i> Important</h4>
+          <p><strong>Do not send payment before selecting a provider.</strong><br>
+          Payments without the correct reference number may not be verified.</p>
+        </div>
+        
+        <div class="confirm-payment" id="confirmPayment">
+          <h4><i class="fas fa-check-circle"></i> Confirm Payment</h4>
+          <p>Have you sent <strong>GH₵ <span id="confirmAmount">0.00</span></strong> to <span id="selectedProviderNumber">024 123 4567</span>?</p>
+          <p style="font-size: 14px; color: var(--gray); margin-top: 10px;">
+            Please make sure you've completed the payment before confirming.
+          </p>
+          <div class="confirm-actions">
+            <button class="btn btn-success" onclick="submitPayment()">
+              <i class="fas fa-check"></i> Yes, I Paid
+            </button>
+            <button class="btn btn-primary" onclick="goBackToPayment()">
+              <i class="fas fa-arrow-left"></i> Go Back
+            </button>
+          </div>
+        </div>
+        
+        <div class="payment-actions" id="paymentActions">
+          <button class="btn btn-primary" onclick="confirmPayment()" style="width: 100%; margin-top: 10px;">
+  <i class="fas fa-credit-card"></i> Proceed to Payment
+</button>
+          <button class="btn btn-success" onclick="checkout()" style="width: 100%; margin-top: 20px;">
+  <i class="fas fa-check"></i> Place Order
+</button>
+        </div>
+      </div>
+    </div>
+        </div>
+      `;
+      
+      cartList.innerHTML = html;
+    }
+
+    function removeFromCart(cartId) {
+      cart = cart.filter(item => item.cartId !== cartId);
+      updateCartCount();
+      renderCart();
+    }
+
+    function checkout() {
+      if (!currentUser) {
+        showAuthModal();
+        return;
+      }
+      
+      if (cart.length === 0) return;
+      
+      if (!selectedLocation || !isWithinAkwapim) {
+        showSuccessModal('Location Required', 'Please select a delivery location within Akwapim region to proceed.');
+        return;
+      }
+      
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      
+      if (currentTime > lastOrderTime) {
+        showSuccessModal('Ordering Closed', 'Daily ordering has closed at 8:00 PM. Please order again tomorrow.');
+        return;
+      }
+      
+      const userOrdersKey = `delishminerals_orders_${currentUser.id}`;
+      const userOrders = JSON.parse(localStorage.getItem(userOrdersKey)) || {
+        foodOrders: [],
+        eventBookings: []
+      };
+      
+      const orderId = Date.now();
+      const deliveryFee = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) >= 100 ? 0 : 15;
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0) + deliveryFee + distanceCharge;
+      
+      const selectedAddress = document.getElementById('selectedAddress').textContent;
+      
+      const order = {
+        id: orderId,
+        userId: currentUser.id,
+        date: new Date().toLocaleString(),
+        items: [...cart],
+        subtotal: cart.reduce((sum, item) => sum + (item.price * item.quantity), 0),
+        deliveryFee: deliveryFee,
+        distanceCharge: distanceCharge,
+        total: total,
+        status: 'Pending',
+        deliveryTime: 'Today between 9:00 AM - 9:00 PM',
+        customerName: currentUser.name,
+        customerPhone: currentUser.phone,
+        customerEmail: currentUser.email,
+        deliveryAddress: selectedAddress,
+        deliveryCoordinates: selectedLocation,
+        policyAccepted: true
+      };
+      
+      userOrders.foodOrders.push(order);
+      localStorage.setItem(userOrdersKey, JSON.stringify(userOrders));
+      
+      cart = [];
+      updateCartCount();
+      
+      selectedLocation = null;
+      distanceCharge = 0;
+      document.getElementById('locationInfo').style.display = 'none';
+      
+      showSuccessModal('Order Confirmed!', 
+        `Your order #${orderId} has been placed successfully.<br><br>
+         <strong>Delivery Details:</strong><br>
+         • Address: ${selectedAddress}<br>
+         • Delivery Time: Today between 9:00 AM - 9:00 PM<br>
+         • Total: GH₵ ${total.toFixed(2)}<br><br>
+         We'll contact you before delivery.`);
+      showTab('orders');
+    }
+
+    // ========== AUTHENTICATION FUNCTIONS ==========
+    function checkAuthStatus() {
+      const userData = localStorage.getItem('delishminerals_user');
+      if (userData) {
+        try {
+          currentUser = JSON.parse(userData);
+          updateUserUI();
+        } catch (e) {
+          console.error('Error parsing user data:', e);
+          logout();
+        }
+      }
+    }
+
+    function showAuthModal() {
+      document.getElementById('authModal').classList.add('show');
+      clearErrors();
+    }
+
+    function hideAuthModal() {
+      document.getElementById('authModal').classList.remove('show');
+      clearErrors();
+    }
+
+    function showAuthForm(formType) {
+      document.querySelectorAll('.auth-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelectorAll('.auth-form').forEach(form => {
+        form.classList.remove('active');
+      });
+
+      if (formType === 'login') {
+        document.querySelectorAll('.auth-tab')[0].classList.add('active');
+        document.getElementById('loginForm').classList.add('active');
+      } else {
+        document.querySelectorAll('.auth-tab')[1].classList.add('active');
+        document.getElementById('signupForm').classList.add('active');
+      }
+      clearErrors();
+    }
+
+    function clearErrors() {
+      document.querySelectorAll('.error-message').forEach(error => {
+        error.classList.remove('show');
+        error.textContent = '';
+      });
+    }
+
+    function showError(inputId, message) {
+      const errorElement = document.getElementById(inputId + 'Error');
+      errorElement.textContent = message;
+      errorElement.classList.add('show');
+    }
+
+    function togglePassword(inputId, button) {
+      const input = document.getElementById(inputId);
+      const icon = button.querySelector('i');
+      
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+      } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+      }
+    }
+
+    function signup() {
+      const name = document.getElementById('signupName').value.trim();
+      const phone = document.getElementById('signupPhone').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const address = document.getElementById('signupAddress').value.trim();
+      const password = document.getElementById('signupPassword').value;
+      const confirmPassword = document.getElementById('signupConfirmPassword').value;
+
+      if (!name || !phone || !email || !address || !password) {
+        showError('signupName', 'Please fill in all fields.');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        showError('signupConfirmPassword', 'Passwords do not match.');
+        return;
+      }
+
+      if (password.length < 6) {
+        showError('signupPassword', 'Password must be at least 6 characters.');
+        return;
+      }
+
+      const users = JSON.parse(localStorage.getItem('delishminerals_users')) || [];
+      if (users.some(user => user.email === email)) {
+        showError('signupEmail', 'An account with this email already exists.');
+        return;
+      }
+
+      const newUser = {
+        id: Date.now(),
+        name: name,
+        phone: phone,
+        email: email,
+        address: address,
+        password: password,
+        createdAt: new Date().toISOString()
+      };
+
+      users.push(newUser);
+      localStorage.setItem('delishminerals_users', JSON.stringify(users));
+
+      currentUser = newUser;
+      localStorage.setItem('delishminerals_user', JSON.stringify(newUser));
+
+      document.getElementById('signupName').value = '';
+      document.getElementById('signupPhone').value = '';
+      document.getElementById('signupEmail').value = '';
+      document.getElementById('signupAddress').value = '';
+      document.getElementById('signupPassword').value = '';
+      document.getElementById('signupConfirmPassword').value = '';
+
+      hideAuthModal();
+      updateUserUI();
+      showSuccessModal('Welcome!', `Account created successfully. Welcome ${name}!`);
+    }
+
+    function login() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!email || !password) {
+        showError('loginEmail', 'Please enter email and password.');
+        return;
+      }
+
+      const users = JSON.parse(localStorage.getItem('delishminerals_users')) || [];
+      const user = users.find(u => u.email === email && u.password === password);
+
+      if (user) {
+        currentUser = user;
+        localStorage.setItem('delishminerals_user', JSON.stringify(user));
+        
+        document.getElementById('loginEmail').value = '';
+        document.getElementById('loginPassword').value = '';
+        
+        hideAuthModal();
+        updateUserUI();
+        showSuccessModal('Welcome Back!', `Logged in successfully. Welcome back ${user.name}!`);
+      } else {
+        showError('loginEmail', 'Invalid email or password.');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      localStorage.removeItem('delishminerals_user');
+      
+      cart = [];
+      updateCartCount();
+      
+      document.getElementById('userInfo').classList.remove('show');
+      
+      showSuccessModal('Logged Out', 'You have been logged out successfully.');
+      showTab('menu');
+    }
+
+    function updateUserUI() {
+      if (currentUser) {
+        document.getElementById('userName').textContent = currentUser.name;
+        const initials = currentUser.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+        document.getElementById('userAvatar').textContent = initials;
+        document.getElementById('userInfo').classList.add('show');
+        
+        document.getElementById('bookingName').value = currentUser.name;
+        document.getElementById('bookingPhone').value = currentUser.phone;
+        document.getElementById('bookingEmail').value = currentUser.email;
+      }
+    }
+
+    // ========== TAB SYSTEM FUNCTIONS ==========
+    function showTab(tabName) {
+      closeMobileMenu();
+      
+      if (!currentUser && (tabName === 'cart' || tabName === 'orders' || tabName === 'catering')) {
+        showAuthModal();
+        return;
+      }
+      
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      
+      document.getElementById(tabName + 'Tab').classList.add('active');
+      
+      updateNavActiveState();
+      
+      if (tabName === 'cart') {
+        renderCart();
+      }
+      
+      if (tabName === 'orders') {
+        filterOrders(currentOrderFilter);
+      }
+      
+      if (tabName === 'store') {
+        initStoreMap();
+      }
+    }
+
+    function updateNavActiveState() {
+      const navLinks = document.querySelectorAll('nav a');
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+      });
+      
+      const currentTab = document.querySelector('.tab-content.active');
+      if (currentTab) {
+        const tabId = currentTab.id.replace('Tab', '');
+        const activeNavLink = document.querySelector(`nav a[onclick*="${tabId}"]`);
+        if (activeNavLink) {
+          activeNavLink.classList.add('active');
+        }
+      }
+    }
+
+    // ========== CATERING FUNCTIONS ==========
+    function selectEvent(element, eventType) {
+      if (!currentUser) {
+        showAuthModal();
+        return;
+      }
+      
+      selectedEventType = eventType;
+      document.querySelectorAll('.event-type').forEach(el => {
+        el.classList.remove('selected');
+      });
+      element.classList.add('selected');
+    }
+
+    function submitBooking() {
+      if (!currentUser) {
+        showAuthModal();
+        return;
+      }
+      
+      const name = document.getElementById('bookingName').value;
+      const phone = document.getElementById('bookingPhone').value;
+      const email = document.getElementById('bookingEmail').value;
+      const date = document.getElementById('bookingDate').value;
+      const guests = document.getElementById('bookingGuests').value;
+      const location = document.getElementById('bookingLocation').value;
+      const notes = document.getElementById('bookingNotes').value;
+      
+      if (!name || !phone || !email || !date || !guests || !location || !selectedEventType) {
+        showSuccessModal('Missing Information', 'Please fill in all required fields and select an event type.');
+        return;
+      }
+      
+      const userOrdersKey = `delishminerals_orders_${currentUser.id}`;
+      const userOrders = JSON.parse(localStorage.getItem(userOrdersKey)) || {
+        foodOrders: [],
+        eventBookings: []
+      };
+      
+      const booking = {
+        id: Date.now(),
+        userId: currentUser.id,
+        type: selectedEventType,
+        name: name,
+        phone: phone,
+        email: email,
+        date: date,
+        guests: parseInt(guests),
+        location: location,
+        notes: notes,
+        status: 'Pending',
+        bookingDate: new Date().toLocaleString()
+      };
+      
+      userOrders.eventBookings.push(booking);
+      localStorage.setItem(userOrdersKey, JSON.stringify(userOrders));
+      
+      document.getElementById('bookingDate').value = '';
+      document.getElementById('bookingGuests').value = '';
+      document.getElementById('bookingLocation').value = '';
+      document.getElementById('bookingNotes').value = '';
+      document.querySelectorAll('.event-type').forEach(el => {
+        el.classList.remove('selected');
+      });
+      selectedEventType = '';
+      
+      showSuccessModal('Booking Submitted!', `Your ${booking.type} booking has been submitted. We'll contact you within 24 hours.`);
+      showTab('orders');
+    }
+
+    // ========== ORDERS FUNCTIONS ==========
+    function filterOrders(type) {
+      if (!currentUser) {
+        document.getElementById('ordersList').innerHTML = `
+          <div class="empty-state">
+            <i class="fas fa-receipt" style="font-size: 64px; color: var(--primary); margin-bottom: 20px;"></i>
+            <h3>Please Sign In</h3>
+            <p>You need to be logged in to view your orders and bookings.</p>
+            <button class="btn btn-primary" onclick="showAuthModal()" style="margin-top: 20px;">
+              <i class="fas fa-sign-in-alt"></i> Sign In
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      currentOrderFilter = type;
+      const ordersList = document.getElementById('ordersList');
+      
+      document.getElementById('foodOrdersTab').classList.toggle('active', type === 'food');
+      document.getElementById('eventsTab').classList.toggle('active', type === 'events');
+      
+      const userOrdersKey = `delishminerals_orders_${currentUser.id}`;
+      const userOrders = JSON.parse(localStorage.getItem(userOrdersKey)) || {
+        foodOrders: [],
+        eventBookings: []
+      };
+      
+      if (type === 'food') {
+        if (userOrders.foodOrders.length === 0) {
+          ordersList.innerHTML = `
+            <div class="empty-state">
+              <i class="fas fa-receipt"></i>
+              <h3>No food orders yet</h3>
+              <p>Your food orders will appear here</p>
+              <button class="btn btn-primary" onclick="showTab('menu')" style="margin-top: 20px;">
+                <i class="fas fa-utensils"></i> Order Food
+              </button>
+            </div>
+          `;
+          return;
+        }
+        
+        let html = '';
+        userOrders.foodOrders.forEach(order => {
+          const distanceChargeText = order.distanceCharge > 0 ? ` (+GH₵ ${order.distanceCharge.toFixed(2)} distance charge)` : '';
+          
+          html += `
+            <div class="order-item">
+              <div class="order-info">
+                <div class="order-name">Order #${order.id}</div>
+                <div class="order-details">
+                  Placed: ${order.date} | Status: <span style="color: ${order.status === 'Pending' ? '#e74c3c' : '#27ae60'}">${order.status}</span>
+                </div>
+                <div style="margin-top: 10px; font-size: 14px;">
+                  ${order.items.map(item => `${item.quantity} × ${item.name}`).join(', ')}
+                </div>
+                <div style="margin-top: 5px; font-size: 12px; color: var(--gray);">
+                  Delivery: ${order.deliveryTime} | Address: ${order.deliveryAddress}
+                </div>
+                <div style="margin-top: 5px; font-size: 12px; color: var(--primary);">
+                  Total: GH₵ ${order.total.toFixed(2)}${distanceChargeText}
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        
+        ordersList.innerHTML = html;
+      } else {
+        if (userOrders.eventBookings.length === 0) {
+          ordersList.innerHTML = `
+            <div class="empty-state">
+              <i class="fas fa-calendar"></i>
+              <h3>No event bookings yet</h3>
+              <p>Your event bookings will appear here</p>
+              <button class="btn btn-primary" onclick="showTab('catering')" style="margin-top: 20px;">
+                <i class="fas fa-calendar-plus"></i> Book Event
+              </button>
+            </div>
+          `;
+          return;
+        }
+        
+        let html = '';
+        userOrders.eventBookings.forEach(booking => {
+          html += `
+            <div class="order-item">
+              <div class="order-info">
+                <div class="order-name">${booking.type.charAt(0).toUpperCase() + booking.type.slice(1)} Booking</div>
+                <div class="order-details">
+                  Booked: ${booking.bookingDate} | Status: <span style="color: ${booking.status === 'Pending' ? '#e74c3c' : '#27ae60'}">${booking.status}</span>
+                </div>
+                <div style="margin-top: 10px; font-size: 14px;">
+                  <div><strong>Date:</strong> ${booking.date}</div>
+                  <div><strong>Guests:</strong> ${booking.guests}</div>
+                  <div><strong>Location:</strong> ${booking.location}</div>
+                  <div><strong>Contact:</strong> ${booking.name} | ${booking.phone}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        
+        ordersList.innerHTML = html;
+      }
+    }
+
+    // ========== UTILITY FUNCTIONS ==========
+    function setupFormEnterKeySupport() {
+      document.getElementById('loginPassword').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') login();
+      });
+      document.getElementById('signupConfirmPassword').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') signup();
+      });
+    }
+
+    function showSuccessModal(title, message) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').innerHTML = message;
+      document.getElementById('successModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.querySelectorAll('.modal').forEach(modal => {
+        modal.classList.remove('show');
+      });
+    }
+        // ========== PAYMENT FUNCTIONS ==========
+    function proceedToPayment() {
+      if (!currentUser) {
+        showAuthModal();
+        return;
+      }
+      
+      if (cart.length === 0) return;
+      
+      if (!selectedLocation || !isWithinAkwapim) {
+        showSuccessModal('Location Required', 'Please select a delivery location within Akwapim region to proceed.');
+        return;
+      }
+      
+      const now = new Date();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      const currentTime = currentHour * 60 + currentMinute;
+      const lastOrderTime = DELIVERY_CONFIG.lastOrderHour * 60 + DELIVERY_CONFIG.lastOrderMinute;
+      
+      if (currentTime > lastOrderTime) {
+        showSuccessModal('Ordering Closed', 'Daily ordering has closed at 8:00 PM. Please order again tomorrow.');
+        return;
+      }
+      
+      // Calculate total
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const deliveryFee = subtotal >= 100 ? 0 : 15;
+      orderTotal = subtotal + deliveryFee + distanceCharge;
+      
+      // Generate reference number
+      referenceNumber = 'DM-' + String(Date.now()).slice(-6);
+      document.getElementById('referenceNumber').textContent = referenceNumber;
+      document.getElementById('paymentAmount').textContent = orderTotal.toFixed(2);
+      
+      // Show payment gateway
+      document.getElementById('paymentGateway').style.display = 'block';
+      document.querySelector('.cart-summary').style.display = 'none';
+      
+      // Scroll to payment section
+      document.getElementById('paymentGateway').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function selectPayment(provider) {
+      selectedPaymentProvider = provider;
+      
+      // Remove selected class from all options
+      document.querySelectorAll('.payment-option').forEach(option => {
+        option.classList.remove('selected');
+      });
+      
+      // Add selected class to clicked option
+      event.currentTarget.classList.add('selected');
+      
+      // Update confirm payment section
+      let providerNumber = '';
+      let providerName = '';
+      
+      switch(provider) {
+        case 'mtn':
+          providerNumber = '024 123 4567';
+          providerName = 'MTN Mobile Money';
+          break;
+        case 'airteltigo':
+          providerNumber = '027 987 6543';
+          providerName = 'AirtelTigo Money';
+          break;
+        case 'telecel':
+          providerNumber = '020 555 1234';
+          providerName = 'Telecel (Vodafone Cash)';
+          break;
+      }
+      
+      document.getElementById('selectedProviderNumber').textContent = providerNumber;
+      document.getElementById('confirmAmount').textContent = orderTotal.toFixed(2);
+      
+      // Show payment actions
+      document.getElementById('paymentActions').style.display = 'block';
+    }
+
+    function copyReference() {
+      const referenceText = document.getElementById('referenceNumber').textContent;
+      navigator.clipboard.writeText(referenceText).then(() => {
+        const copyBtn = event.target.closest('.copy-btn');
+        if (copyBtn) {
+          const originalHTML = copyBtn.innerHTML;
+          copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+          copyBtn.style.background = 'var(--success)';
+          
+          setTimeout(() => {
+            copyBtn.innerHTML = originalHTML;
+            copyBtn.style.background = 'var(--primary)';
+          }, 2000);
+        }
+      }).catch(err => {
+        console.error('Failed to copy: ', err);
+      });
+    }
+
+    function confirmPayment() {
+      if (!selectedPaymentProvider) {
+        showSuccessModal('Select Provider', 'Please select a mobile money provider first.');
+        return;
+      }
+      
+      document.getElementById('confirmPayment').classList.add('show');
+      document.getElementById('paymentActions').style.display = 'none';
+    }
+
+    function submitPayment() {
+      // Save the order first
+      const userOrdersKey = `delishminerals_orders_${currentUser.id}`;
+      const userOrders = JSON.parse(localStorage.getItem(userOrdersKey)) || {
+        foodOrders: [],
+        eventBookings: []
+      };
+      
+      const selectedAddress = document.getElementById('selectedAddress').textContent;
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const deliveryFee = subtotal >= 100 ? 0 : 15;
+      
+      const order = {
+        id: Date.now(),
+        userId: currentUser.id,
+        date: new Date().toLocaleString(),
+        items: [...cart],
+        subtotal: subtotal,
+        deliveryFee: deliveryFee,
+        distanceCharge: distanceCharge,
+        total: orderTotal,
+        status: 'Payment Pending',
+        deliveryTime: 'Today between 9:00 AM - 9:00 PM',
+        customerName: currentUser.name,
+        customerPhone: currentUser.phone,
+        customerEmail: currentUser.email,
+        deliveryAddress: selectedAddress,
+        deliveryCoordinates: selectedLocation,
+        paymentProvider: selectedPaymentProvider,
+        paymentReference: referenceNumber,
+        paymentAmount: orderTotal,
+        policyAccepted: true
+      };
+      
+      userOrders.foodOrders.push(order);
+      localStorage.setItem(userOrdersKey, JSON.stringify(userOrders));
+      
+      // Reset everything
+      cart = [];
+      updateCartCount();
+      selectedLocation = null;
+      distanceCharge = 0;
+      selectedPaymentProvider = '';
+      orderTotal = 0;
+      
+      // Hide payment section
+      document.getElementById('paymentGateway').style.display = 'none';
+      document.querySelector('.cart-summary').style.display = 'block';
+      document.getElementById('locationInfo').style.display = 'none';
+      
+      // Show success message
+      showSuccessModal('Payment Submitted!', 
+        `Your payment has been submitted for verification.<br><br>
+         <strong>Order Details:</strong><br>
+         • Reference: ${referenceNumber}<br>
+         • Amount: GH₵ ${orderTotal.toFixed(2)}<br>
+         • Status: Awaiting Payment Verification<br><br>
+         We'll contact you once payment is confirmed. Delivery will be scheduled within 30 minutes of confirmation.`);
+      
+      // Switch to orders tab
+      showTab('orders');
+    }
+
+    function goBackToPayment() {
+      document.getElementById('confirmPayment').classList.remove('show');
+      document.getElementById('paymentActions').style.display = 'block';
+    }
+
+    function cancelPayment() {
+      selectedPaymentProvider = '';
+      orderTotal = 0;
+      referenceNumber = '';
+      
+      document.getElementById('paymentGateway').style.display = 'none';
+      document.querySelector('.cart-summary').style.display = 'block';
+      
+      document.querySelectorAll('.payment-option').forEach(option => {
+        option.classList.remove('selected');
+      });
+      
+      document.getElementById('confirmPayment').classList.remove('show');
+      document.getElementById('paymentActions').style.display = 'block';
+    }
+
+    // Update the existing checkout function to use the new payment flow
+    function checkout() {
+      proceedToPayment(); // This now triggers the payment gateway
+    }
+  </script>
+</body>
+</html>
